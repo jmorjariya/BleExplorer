@@ -1,0 +1,64 @@
+package com.example.bleexplorer.presentation
+
+import com.example.bleexplorer.core.constants.BleConstants
+import com.example.bleexplorer.data.model.BleAdvertisement
+import com.example.bleexplorer.data.model.BleDevice
+import com.example.bleexplorer.presentation.scanner.DeviceFilter
+import com.example.bleexplorer.presentation.scanner.ScanFilterState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Scanner filtering and sorting. */
+class DeviceFilterTest {
+
+    /** Builds a scanned device fixture. */
+    private fun device(address: String, name: String?, rssi: Int, first: Long, nordic: Boolean = false, services: Int? = null) = BleDevice(
+        address = address,
+        name = name,
+        rssi = rssi,
+        advertisement = BleAdvertisement(
+            serviceUuids = listOfNotNull(services?.let { BleConstants.uuid16(it) }),
+            nordicEvidence = if (nordic) "manufacturer data" else null,
+        ),
+        isConnectable = true,
+        firstSeenMillis = first,
+        lastSeenMillis = first,
+    )
+
+    private val devices = listOf(
+        device("AA:00:00:00:00:01", "Heart Sensor", -80, 1, services = 0x180D),
+        device("AA:00:00:00:00:02", null, -40, 2),
+        device("BB:00:00:00:00:03", "nRF Blinky", -60, 3, nordic = true),
+    )
+
+    /** Verifies: sorts by signal strength when requested. */
+    @Test
+    fun `sorts by signal strength when requested`() {
+        assertEquals(listOf(-40, -60, -80), DeviceFilter.apply(devices, ScanFilterState(), sortBySignal = true).map { it.rssi })
+        assertEquals(listOf(1L, 2L, 3L), DeviceFilter.apply(devices, ScanFilterState(), sortBySignal = false).map { it.firstSeenMillis })
+    }
+
+    /** Verifies: filters by name address service and rssi. */
+    @Test
+    fun `filters by name address service and rssi`() {
+        assertEquals(1, DeviceFilter.apply(devices, ScanFilterState(name = "heart"), true).size)
+        assertEquals(2, DeviceFilter.apply(devices, ScanFilterState(address = "aa:00"), true).size)
+        assertEquals("Heart Sensor", DeviceFilter.apply(devices, ScanFilterState(serviceUuid = "0x180D"), true).single().name)
+        assertEquals(2, DeviceFilter.apply(devices, ScanFilterState(minRssi = -70), true).size)
+    }
+
+    /** Verifies: nordic filter uses advertisement evidence not name. */
+    @Test
+    fun `nordic filter uses advertisement evidence not name`() {
+        val result = DeviceFilter.apply(devices, ScanFilterState(nordicOnly = true), true)
+        assertEquals("BB:00:00:00:00:03", result.single().address)
+        val namedNordic = device("CC:00:00:00:00:04", "Nordic thing", -50, 4)
+        assertEquals(0, DeviceFilter.apply(listOf(namedNordic), ScanFilterState(nordicOnly = true), true).size)
+    }
+
+    /** Verifies: hide unnamed devices. */
+    @Test
+    fun `hide unnamed devices`() {
+        assertEquals(2, DeviceFilter.apply(devices, ScanFilterState(hideUnnamed = true), true).size)
+    }
+}
