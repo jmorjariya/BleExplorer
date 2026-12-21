@@ -108,7 +108,7 @@ class ScannerScreenTest {
                 ScannerContent(ScannerUiState(scanStatus = ScanStatus(isScanning = true, startedAtMillis = System.currentTimeMillis())), UiTestData.permissions(), null, {}, ScannerActions())
             }
         }
-        compose.onNodeWithText("Looking for devices…").assertIsDisplayed()
+        compose.onNodeWithTag("shimmerList").assertIsDisplayed()
         compose.onNodeWithContentDescription("Stop scan").assertIsDisplayed()
     }
 

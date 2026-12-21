@@ -80,7 +80,7 @@ class BleScannerViewModel @Inject constructor(
         ScannerUiState(
             availability = availability,
             scanStatus = scan,
-            devices = DeviceFilter.apply(devices, localState.filter, localState.sortBySignal),
+            devices = DeviceFilter.apply(devices, localState.filter, localState.sortBySignal, scan.isScanning),
             totalDevices = devices.size,
             connectionStates = connections,
             filter = localState.filter,

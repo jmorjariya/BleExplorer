@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocationOff
@@ -86,6 +85,7 @@ import com.example.bleexplorer.presentation.permissions.rememberBlePermissionCon
 import com.example.bleexplorer.ui.components.BleDeviceCard
 import com.example.bleexplorer.ui.components.EmptyState
 import com.example.bleexplorer.ui.components.ScanningAnimation
+import com.example.bleexplorer.ui.components.ShimmerDeviceList
 import com.example.bleexplorer.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 
@@ -404,6 +404,12 @@ private fun RssiRangeSlider(min: Int, max: Int, onCommit: (Int, Int) -> Unit) {
 @Composable
 private fun DeviceList(state: ScannerUiState, selectedAddress: String?, actions: ScannerActions) {
     if (state.devices.isEmpty()) {
+        // While scanning with nothing discovered yet, show shimmering skeleton cards instead of
+        // a static message so the screen reads as actively working.
+        if (state.totalDevices == 0 && state.scanStatus.isScanning) {
+            ShimmerDeviceList()
+            return
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 state.totalDevices > 0 -> EmptyState(
@@ -412,7 +418,6 @@ private fun DeviceList(state: ScannerUiState, selectedAddress: String?, actions:
                     "${state.totalDevices} devices are hidden by your filters.",
                     action = { TextButton(onClick = actions.onResetFilters) { Text("Reset filters") } },
                 )
-                state.scanStatus.isScanning -> EmptyState(Icons.AutoMirrored.Filled.BluetoothSearching, "Looking for devices…", "Make sure the device is advertising and nearby.")
                 else -> EmptyState(Icons.Filled.Radar, "No devices yet", "Tap Scan to discover nearby Bluetooth Low Energy devices.")
             }
         }

@@ -35,14 +35,29 @@ object DeviceFilter {
     /**
      * Applies [filter] and optional RSSI sorting.
      *
+     * While a scan is running the RSSI of each device changes with every advertisement packet,
+     * so sorting by signal would re-order the list continuously (the "shuffle"). To keep the
+     * list stable during discovery, signal sorting is applied only when [isScanning] is `false`;
+     * during an active scan devices stay in a stable discovery order regardless of [sortBySignal].
+     *
      * @param devices unfiltered devices.
      * @param filter active filters.
      * @param sortBySignal strongest first when `true`; otherwise discovery order.
+     * @param isScanning whether a scan is currently running.
      * @return the visible devices.
      */
-    fun apply(devices: List<BleDevice>, filter: ScanFilterState, sortBySignal: Boolean): List<BleDevice> {
+    fun apply(
+        devices: List<BleDevice>,
+        filter: ScanFilterState,
+        sortBySignal: Boolean,
+        isScanning: Boolean,
+    ): List<BleDevice> {
         val result = devices.filter { matches(it, filter) }
-        return if (sortBySignal) result.sortedByDescending { it.rssi } else result.sortedBy { it.firstSeenMillis }
+        return if (sortBySignal && !isScanning) {
+            result.sortedByDescending { it.rssi }
+        } else {
+            result.sortedBy { it.firstSeenMillis }
+        }
     }
 
     /**
