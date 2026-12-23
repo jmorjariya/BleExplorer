@@ -102,22 +102,27 @@ class GattExplorerViewModel @AssistedInject constructor(
     private val incoming = ConcurrentLinkedQueue<CharacteristicValue>()
 
     /** Combined UI state. */
-    val uiState: StateFlow<GattUiState> = combine(repository.connection(address), local) { connection, l ->
-        GattUiState(
-            address = address,
-            connectionState = connection.state,
-            services = connection.services,
-            mtu = connection.mtu,
-            expandedServices = l.expanded,
-            subscriptions = connection.subscriptions,
-            latestValues = connection.latestValues,
-            history = l.history,
-            formats = l.formats,
-            busy = l.busy,
-            descriptorValues = l.descriptorValues,
-            message = l.message,
+    val uiState: StateFlow<GattUiState> =
+        combine(repository.connection(address), local) { connection, l ->
+            GattUiState(
+                address = address,
+                connectionState = connection.state,
+                services = connection.services,
+                mtu = connection.mtu,
+                expandedServices = l.expanded,
+                subscriptions = connection.subscriptions,
+                latestValues = connection.latestValues,
+                history = l.history,
+                formats = l.formats,
+                busy = l.busy,
+                descriptorValues = l.descriptorValues,
+                message = l.message,
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            GattUiState(address = address)
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GattUiState(address = address))
 
     init {
         viewModelScope.launch {
@@ -157,9 +162,16 @@ class GattExplorerViewModel @AssistedInject constructor(
      * @param format input format.
      * @param writeType with or without response.
      */
-    fun onWrite(ref: CharacteristicRef, input: String, format: DataFormat, writeType: WriteType) = runOp(ref) {
-        writeCharacteristic(address, ref, input, format, writeType).onSuccess { message("Wrote ${it.size} bytes") }
-    }
+    fun onWrite(ref: CharacteristicRef, input: String, format: DataFormat, writeType: WriteType) =
+        runOp(ref) {
+            writeCharacteristic(
+                address,
+                ref,
+                input,
+                format,
+                writeType
+            ).onSuccess { message("Wrote ${it.size} bytes") }
+        }
 
     /**
      * Changes notification/indication state.
@@ -197,10 +209,12 @@ class GattExplorerViewModel @AssistedInject constructor(
      * @param ref the characteristic.
      * @param format display format.
      */
-    fun onFormatChange(ref: CharacteristicRef, format: DataFormat) = local.update { it.copy(formats = it.formats + (ref to format)) }
+    fun onFormatChange(ref: CharacteristicRef, format: DataFormat) =
+        local.update { it.copy(formats = it.formats + (ref to format)) }
 
     /** Clears the notification history of a characteristic. */
-    fun onClearHistory(ref: CharacteristicRef) = local.update { it.copy(history = it.history - ref) }
+    fun onClearHistory(ref: CharacteristicRef) =
+        local.update { it.copy(history = it.history - ref) }
 
     /** Re-runs service discovery. */
     fun onRefreshServices() {
@@ -219,7 +233,8 @@ class GattExplorerViewModel @AssistedInject constructor(
      *
      * @return an error message, or `null` when the input is valid.
      */
-    fun validateInput(input: String, format: DataFormat): String? = PayloadCodec.encode(input, format).exceptionOrNull()?.message
+    fun validateInput(input: String, format: DataFormat): String? =
+        PayloadCodec.encode(input, format).exceptionOrNull()?.message
 
     /**
      * Marks [ref] busy while [block] runs and turns failures into a message.

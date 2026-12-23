@@ -62,6 +62,7 @@ object PayloadLimits {
                     "Payload is $size bytes but ${writeType.label} allows at most $max bytes at MTU $mtu",
                 ),
             )
+
             else -> Result.success(Unit)
         }
     }

@@ -15,7 +15,8 @@ sealed class BleException(message: String, cause: Throwable? = null) : Exception
     class BluetoothDisabled : BleException("Bluetooth is turned off")
 
     /** Android 11 and below deliver no scan results while system location services are off. */
-    class LocationServicesDisabled : BleException("Location services must be on to scan on this Android version")
+    class LocationServicesDisabled :
+        BleException("Location services must be on to scan on this Android version")
 
     /** A required runtime permission has not been granted. */
     class PermissionDenied(permission: String) : BleException("Missing permission: $permission")
@@ -27,7 +28,8 @@ sealed class BleException(message: String, cause: Throwable? = null) : Exception
     class NotConnected(address: String) : BleException("Device $address is not connected")
 
     /** No connection could be established within the configured time. */
-    class ConnectionTimeout(timeoutMs: Long) : BleException("Connection timed out after ${timeoutMs / 1000}s")
+    class ConnectionTimeout(timeoutMs: Long) :
+        BleException("Connection timed out after ${timeoutMs / 1000}s")
 
     /** Android reported a GATT error status while connecting. */
     class ConnectionFailed(val status: Int) :
@@ -46,7 +48,10 @@ sealed class BleException(message: String, cause: Throwable? = null) : Exception
         BleException("$operation failed (${GattStatus.describe(status)})")
 
     /** Android refused to start a GATT procedure (the call returned false / an error code). */
-    class OperationRejected(operation: String, detail: String = "the Bluetooth stack refused the request") :
+    class OperationRejected(
+        operation: String,
+        detail: String = "the Bluetooth stack refused the request"
+    ) :
         BleException("$operation could not start: $detail")
 
     /** A GATT procedure did not complete within its timeout. */
@@ -64,7 +69,8 @@ sealed class BleException(message: String, cause: Throwable? = null) : Exception
     class InvalidPayload(detail: String) : BleException(detail)
 
     /** Scanning failed with one of the `ScanCallback.SCAN_FAILED_*` codes. */
-    class ScanFailed(val errorCode: Int) : BleException("Scan failed: ${describeScanError(errorCode)}")
+    class ScanFailed(val errorCode: Int) :
+        BleException("Scan failed: ${describeScanError(errorCode)}")
 
     /** The app started scans too frequently; Android would silently drop results. */
     class ScanThrottled(waitSeconds: Long) :

@@ -103,7 +103,8 @@ class DevicePreferences @Inject constructor(
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { it.toSettings() }
 
     /** Whether BLE permissions were ever requested (needed to detect "permanently denied"). */
-    val permissionsRequested: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.PERMISSIONS_REQUESTED] ?: false }
+    val permissionsRequested: Flow<Boolean> =
+        context.settingsDataStore.data.map { it[Keys.PERMISSIONS_REQUESTED] ?: false }
 
     /**
      * Returns the current settings once.

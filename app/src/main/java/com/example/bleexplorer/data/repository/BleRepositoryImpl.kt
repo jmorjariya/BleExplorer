@@ -79,7 +79,8 @@ class BleRepositoryImpl @Inject constructor(
     private val _devices = MutableStateFlow<List<BleDevice>>(emptyList())
     override val discoveredDevices: StateFlow<List<BleDevice>> = _devices.asStateFlow()
 
-    override val connections: StateFlow<Map<String, DeviceConnection>> = connectionManager.connections
+    override val connections: StateFlow<Map<String, DeviceConnection>> =
+        connectionManager.connections
 
     private val lock = Any()
     private val deviceMap = LinkedHashMap<String, BleDevice>()
@@ -92,7 +93,9 @@ class BleRepositoryImpl @Inject constructor(
         scope.launch {
             stateMonitor.bondEvents.collect { (address, bond) ->
                 synchronized(lock) {
-                    deviceMap[address]?.let { deviceMap[address] = it.copy(bondState = bond); dirty = true }
+                    deviceMap[address]?.let {
+                        deviceMap[address] = it.copy(bondState = bond); dirty = true
+                    }
                 }
                 publish(force = true)
             }
@@ -104,25 +107,28 @@ class BleRepositoryImpl @Inject constructor(
     }
 
     /** Checks preconditions and throttling, then launches the scan collector. */
-    override fun startScan(mode: ScanMode, timeoutMillis: Long?): Result<Unit> = synchronized(lock) {
-        if (scanJob?.isActive == true) return Result.success(Unit)
-        when (stateMonitor.availability.value) {
-            BluetoothAvailability.UNAVAILABLE -> return fail(BleException.BluetoothUnavailable())
-            BluetoothAvailability.ON -> Unit
-            else -> return fail(BleException.BluetoothDisabled())
+    override fun startScan(mode: ScanMode, timeoutMillis: Long?): Result<Unit> =
+        synchronized(lock) {
+            if (scanJob?.isActive == true) return Result.success(Unit)
+            when (stateMonitor.availability.value) {
+                BluetoothAvailability.UNAVAILABLE -> return fail(BleException.BluetoothUnavailable())
+                BluetoothAvailability.ON -> Unit
+                else -> return fail(BleException.BluetoothDisabled())
+            }
+            if (!stateMonitor.isLocationEnabled()) return fail(BleException.LocationServicesDisabled())
+            val now = timeProvider.nowMillis()
+            while (scanStarts.isNotEmpty() && now - scanStarts.first() >= BleConstants.SCAN_THROTTLE_WINDOW_MS) scanStarts.removeFirst()
+            if (scanStarts.size >= BleConstants.MAX_SCAN_STARTS_PER_WINDOW) {
+                val wait =
+                    (BleConstants.SCAN_THROTTLE_WINDOW_MS - (now - scanStarts.first())) / 1000 + 1
+                return fail(BleException.ScanThrottled(wait))
+            }
+            scanStarts.addLast(now)
+            _scanStatus.value =
+                ScanStatus(isScanning = true, startedAtMillis = now, timeoutMillis = timeoutMillis)
+            scanJob = scope.launch(defaultDispatcher) { runScan(mode, timeoutMillis) }
+            Result.success(Unit)
         }
-        if (!stateMonitor.isLocationEnabled()) return fail(BleException.LocationServicesDisabled())
-        val now = timeProvider.nowMillis()
-        while (scanStarts.isNotEmpty() && now - scanStarts.first() >= BleConstants.SCAN_THROTTLE_WINDOW_MS) scanStarts.removeFirst()
-        if (scanStarts.size >= BleConstants.MAX_SCAN_STARTS_PER_WINDOW) {
-            val wait = (BleConstants.SCAN_THROTTLE_WINDOW_MS - (now - scanStarts.first())) / 1000 + 1
-            return fail(BleException.ScanThrottled(wait))
-        }
-        scanStarts.addLast(now)
-        _scanStatus.value = ScanStatus(isScanning = true, startedAtMillis = now, timeoutMillis = timeoutMillis)
-        scanJob = scope.launch(defaultDispatcher) { runScan(mode, timeoutMillis) }
-        Result.success(Unit)
-    }
 
     /** Cancels the scan collector, which stops the platform scan. */
     override fun stopScan() {
@@ -206,7 +212,8 @@ class BleRepositoryImpl @Inject constructor(
         val cutoff = timeProvider.nowMillis() - BleConstants.DEVICE_STALE_AFTER_MS
         val connected = connections.value.filterValues { !it.state.isIdle }.keys
         synchronized(lock) {
-            if (deviceMap.values.removeIf { it.lastSeenMillis < cutoff && it.address !in connected }) dirty = true
+            if (deviceMap.values.removeIf { it.lastSeenMillis < cutoff && it.address !in connected }) dirty =
+                true
         }
     }
 
@@ -236,13 +243,16 @@ class BleRepositoryImpl @Inject constructor(
 
     /** Refuses immediately when Bluetooth is off; otherwise hands over to the connection manager. */
     override fun connect(address: String, options: ConnectOptions): Result<Unit> {
-        if (stateMonitor.availability.value != BluetoothAvailability.ON) return Result.failure(BleException.BluetoothDisabled())
+        if (stateMonitor.availability.value != BluetoothAvailability.ON) return Result.failure(
+            BleException.BluetoothDisabled()
+        )
         connectionManager.connect(address, options)
         return Result.success(Unit)
     }
 
     /** Disconnects through the connection manager. */
-    override suspend fun disconnect(address: String): Result<Unit> = runBle { connectionManager.disconnect(address) }
+    override suspend fun disconnect(address: String): Result<Unit> =
+        runBle { connectionManager.disconnect(address) }
 
     /** Disconnects every device. */
     override fun disconnectAll() = connectionManager.disconnectAll()
@@ -252,7 +262,10 @@ class BleRepositoryImpl @Inject constructor(
         runBle { connectionManager.discoverServices(address) }
 
     /** Reads through the GATT queue. */
-    override suspend fun readCharacteristic(address: String, ref: CharacteristicRef): Result<ByteArray> =
+    override suspend fun readCharacteristic(
+        address: String,
+        ref: CharacteristicRef
+    ): Result<ByteArray> =
         runBle { connectionManager.read(address, ref) }
 
     /** Writes through the GATT queue; the client validates size and never truncates. */
@@ -264,37 +277,56 @@ class BleRepositoryImpl @Inject constructor(
     ): Result<Unit> = runBle { connectionManager.write(address, ref, data, writeType) }
 
     /** Reads a descriptor through the GATT queue. */
-    override suspend fun readDescriptor(address: String, ref: CharacteristicRef, descriptorUuid: UUID): Result<ByteArray> =
+    override suspend fun readDescriptor(
+        address: String,
+        ref: CharacteristicRef,
+        descriptorUuid: UUID
+    ): Result<ByteArray> =
         runBle { connectionManager.readDescriptor(address, ref, descriptorUuid) }
 
     /** Writes the CCCD; success means the remote device acknowledged it. */
-    override suspend fun setNotificationMode(address: String, ref: CharacteristicRef, mode: NotificationMode): Result<Unit> =
+    override suspend fun setNotificationMode(
+        address: String,
+        ref: CharacteristicRef,
+        mode: NotificationMode
+    ): Result<Unit> =
         runBle { connectionManager.setNotificationMode(address, ref, mode) }
 
     /** Hot flow of notifications/indications for the device. */
-    override fun notifications(address: String): Flow<CharacteristicValue> = connectionManager.notifications(address)
+    override fun notifications(address: String): Flow<CharacteristicValue> =
+        connectionManager.notifications(address)
 
     /** Reads link RSSI through the GATT queue. */
-    override suspend fun readRssi(address: String): Result<Int> = runBle { connectionManager.readRssi(address) }
+    override suspend fun readRssi(address: String): Result<Int> =
+        runBle { connectionManager.readRssi(address) }
 
     /** Starts or stops periodic RSSI reads (stopped automatically on disconnection). */
     override fun setRssiPolling(address: String, intervalMillis: Long?) {
-        if (intervalMillis == null) connectionManager.stopRssiPolling(address) else connectionManager.startRssiPolling(address, intervalMillis)
+        if (intervalMillis == null) connectionManager.stopRssiPolling(address) else connectionManager.startRssiPolling(
+            address,
+            intervalMillis
+        )
     }
 
     /** Reports whether periodic RSSI reads are active. */
     override fun isRssiPolling(address: String): Boolean = connectionManager.isRssiPolling(address)
 
     /** Negotiates the MTU through the GATT queue. */
-    override suspend fun requestMtu(address: String, mtu: Int): Result<Int> = runBle { connectionManager.requestMtu(address, mtu) }
+    override suspend fun requestMtu(address: String, mtu: Int): Result<Int> =
+        runBle { connectionManager.requestMtu(address, mtu) }
 
     /** Requests a connection priority preset. */
-    override suspend fun requestConnectionPriority(address: String, priority: ConnectionPriority): Result<Unit> =
+    override suspend fun requestConnectionPriority(
+        address: String,
+        priority: ConnectionPriority
+    ): Result<Unit> =
         runBle { connectionManager.requestConnectionPriority(address, priority) }
 
     /** Starts Android's own pairing UI; fails if Android refuses the request. */
     override fun createBond(address: String): Result<Unit> =
-        if (connectionManager.createBond(address)) Result.success(Unit) else Result.failure(BleException.OperationRejected("Pairing"))
+        if (connectionManager.createBond(address)) Result.success(Unit) else Result.failure(
+            BleException.OperationRejected("Pairing")
+        )
 
     /** Process went to the background: stop scanning to save battery. */
     override fun onStop(owner: LifecycleOwner) {

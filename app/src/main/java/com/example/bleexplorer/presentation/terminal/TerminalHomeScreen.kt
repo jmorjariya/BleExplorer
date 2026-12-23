@@ -75,22 +75,41 @@ fun TerminalHomeScreen(onOpen: (String) -> Unit) {
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     Scaffold(topBar = { TopAppBar(title = { Text("BLE Terminal") }) }) { padding ->
         if (devices.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(Icons.Filled.Terminal, "No connected devices", "Connect to a device from the Devices tab, then open its terminal here.")
+            Box(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize(), contentAlignment = Alignment.Center
+            ) {
+                EmptyState(
+                    Icons.Filled.Terminal,
+                    "No connected devices",
+                    "Connect to a device from the Devices tab, then open its terminal here."
+                )
             }
             return@Scaffold
         }
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
+            Modifier
+                .padding(padding)
+                .fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(devices, key = { it.address }) { device ->
                 Card(onClick = { onOpen(device.address) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(device.name ?: "Unknown device", style = MaterialTheme.typography.titleMedium)
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            device.name ?: "Unknown device",
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(device.address, style = MonoTextStyle)
-                        Text(if (device.hasNus) "Nordic UART Service available" else "Generic characteristics", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            if (device.hasNus) "Nordic UART Service available" else "Generic characteristics",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         ConnectionStatusIndicator(BleConnectionState.READY)
                     }
                 }

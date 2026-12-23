@@ -78,7 +78,11 @@ class DiagnosticLogger @Inject constructor() {
      * @param throwable optional cause.
      */
     fun e(tag: String, message: String, throwable: Throwable? = null) =
-        log(LogLevel.ERROR, tag, if (throwable != null) "$message: ${throwable.message}" else message)
+        log(
+            LogLevel.ERROR,
+            tag,
+            if (throwable != null) "$message: ${throwable.message}" else message
+        )
 
     /** Removes all buffered entries. */
     fun clear() = _entries.update { emptyList() }

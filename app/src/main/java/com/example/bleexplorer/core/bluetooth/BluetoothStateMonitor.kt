@@ -98,12 +98,21 @@ class AndroidBluetoothStateMonitor @Inject constructor(
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
-                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    val state =
+                        intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
                     _availability.value = mapAdapterState(state)
                 }
+
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
-                    val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                    val bond = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                    val device = IntentCompat.getParcelableExtra(
+                        intent,
+                        BluetoothDevice.EXTRA_DEVICE,
+                        BluetoothDevice::class.java
+                    )
+                    val bond = intent.getIntExtra(
+                        BluetoothDevice.EXTRA_BOND_STATE,
+                        BluetoothDevice.BOND_NONE
+                    )
                     if (device != null) _bondEvents.tryEmit(device.address to mapBondState(bond))
                 }
             }
@@ -117,7 +126,12 @@ class AndroidBluetoothStateMonitor @Inject constructor(
         }
         // System broadcasts: exported is required on Android 14+ for non-protected senders,
         // but these are protected system broadcasts so NOT_EXPORTED is correct and safer.
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     /** Re-reads the adapter state synchronously. */
@@ -151,7 +165,9 @@ class AndroidBluetoothStateMonitor @Inject constructor(
     override fun bondState(address: String): BondState {
         val bt = adapter ?: return BondState.NONE
         if (!BlePermissions.canConnect(context) || !BluetoothAdapter.checkBluetoothAddress(address)) return BondState.NONE
-        return runCatching { mapBondState(bt.getRemoteDevice(address).bondState) }.getOrDefault(BondState.NONE)
+        return runCatching { mapBondState(bt.getRemoteDevice(address).bondState) }.getOrDefault(
+            BondState.NONE
+        )
     }
 
     /** Reads the adapter state, mapping a missing adapter to [BluetoothAvailability.UNAVAILABLE]. */

@@ -139,7 +139,10 @@ class DeviceDetailsViewModel @AssistedInject constructor(
     fun onToggleRssiPolling() {
         viewModelScope.launch {
             val enable = !local.value.rssiPolling
-            repository.setRssiPolling(address, if (enable) preferences.current().rssiPollingMillis else null)
+            repository.setRssiPolling(
+                address,
+                if (enable) preferences.current().rssiPollingMillis else null
+            )
             local.update { it.copy(rssiPolling = enable) }
         }
     }
@@ -178,8 +181,13 @@ class DeviceDetailsViewModel @AssistedInject constructor(
     /** Reads the Device Information Service. */
     fun onReadDeviceInformation() {
         viewModelScope.launch {
-            val info = nordicServices.readDeviceInformation(address, uiState.value.connection.services)
-            if (info == null) message("Device Information Service not found") else local.update { it.copy(deviceInformation = info) }
+            val info =
+                nordicServices.readDeviceInformation(address, uiState.value.connection.services)
+            if (info == null) message("Device Information Service not found") else local.update {
+                it.copy(
+                    deviceInformation = info
+                )
+            }
         }
     }
 
@@ -207,7 +215,8 @@ class DeviceDetailsViewModel @AssistedInject constructor(
     }
 
     /** Posts a snackbar message. */
-    private fun message(text: String?) = local.update { it.copy(message = text ?: "Operation failed") }
+    private fun message(text: String?) =
+        local.update { it.copy(message = text ?: "Operation failed") }
 
     /** Whether a DFU state concerns [address]. */
     private fun DfuState.belongsTo(address: String): Boolean = when (this) {

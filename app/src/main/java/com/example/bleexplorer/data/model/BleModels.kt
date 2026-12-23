@@ -52,7 +52,8 @@ enum class CharacteristicProperty(val bit: Int, val label: String) {
          * @param bits `BluetoothGattCharacteristic.getProperties()`.
          * @return every property whose bit is set.
          */
-        fun fromBits(bits: Int): Set<CharacteristicProperty> = entries.filterTo(LinkedHashSet()) { bits and it.bit != 0 }
+        fun fromBits(bits: Int): Set<CharacteristicProperty> =
+            entries.filterTo(LinkedHashSet()) { bits and it.bit != 0 }
     }
 }
 
@@ -136,9 +137,10 @@ class CharacteristicValue(
 ) {
     /** Content-based equality over all fields. */
     override fun equals(other: Any?): Boolean = other is CharacteristicValue &&
-        ref == other.ref && value.contentEquals(other.value) &&
-        timestamp == other.timestamp && source == other.source
+            ref == other.ref && value.contentEquals(other.value) &&
+            timestamp == other.timestamp && source == other.source
 
     /** Hash consistent with [equals]. */
-    override fun hashCode(): Int = ((ref.hashCode() * 31 + value.contentHashCode()) * 31 + timestamp.hashCode()) * 31 + source.hashCode()
+    override fun hashCode(): Int =
+        ((ref.hashCode() * 31 + value.contentHashCode()) * 31 + timestamp.hashCode()) * 31 + source.hashCode()
 }

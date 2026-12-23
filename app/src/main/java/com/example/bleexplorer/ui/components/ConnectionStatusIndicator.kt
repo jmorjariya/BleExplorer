@@ -30,9 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.bleexplorer.data.model.BleConnectionState
@@ -72,7 +72,12 @@ fun ConnectionStatusIndicator(state: BleConnectionState, modifier: Modifier = Mo
     val pulsing = state.isTransitioning && !LocalReducedMotion.current
     val pulseScale = if (pulsing) {
         val infinite = rememberInfiniteTransition(label = "connectionPulse")
-        infinite.animateFloat(0.7f, 1.2f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "scale").value
+        infinite.animateFloat(
+            0.7f,
+            1.2f,
+            infiniteRepeatable(tween(600), RepeatMode.Reverse),
+            label = "scale"
+        ).value
     } else {
         1f
     }

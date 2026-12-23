@@ -12,5 +12,6 @@ class DiscoverServicesUseCase @Inject constructor(private val repository: BleRep
      * @param address device MAC address.
      * @return the services, or the discovery error.
      */
-    suspend operator fun invoke(address: String): Result<List<BleService>> = repository.discoverServices(address)
+    suspend operator fun invoke(address: String): Result<List<BleService>> =
+        repository.discoverServices(address)
 }

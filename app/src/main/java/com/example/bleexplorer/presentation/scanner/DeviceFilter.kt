@@ -68,12 +68,20 @@ object DeviceFilter {
      * @return `true` when every active criterion matches.
      */
     fun matches(device: BleDevice, filter: ScanFilterState): Boolean {
-        if (filter.name.isNotBlank() && device.name?.contains(filter.name.trim(), ignoreCase = true) != true) return false
+        if (filter.name.isNotBlank() && device.name?.contains(
+                filter.name.trim(),
+                ignoreCase = true
+            ) != true
+        ) return false
         if (filter.address.isNotBlank()) {
             val needle = filter.address.replace(":", "").trim()
             if (!device.address.replace(":", "").contains(needle, ignoreCase = true)) return false
         }
-        if (filter.serviceUuid.isNotBlank() && !matchesService(device, filter.serviceUuid.trim())) return false
+        if (filter.serviceUuid.isNotBlank() && !matchesService(
+                device,
+                filter.serviceUuid.trim()
+            )
+        ) return false
         if (device.rssi < filter.minRssi || device.rssi > filter.maxRssi) return false
         if (filter.nordicOnly && !device.advertisement.isNordic) return false
         if (filter.hideUnnamed && device.isUnnamed) return false
@@ -86,7 +94,7 @@ object DeviceFilter {
         val uuids = device.advertisement.serviceUuids + device.advertisement.serviceData.keys
         return uuids.any { uuid ->
             uuid.toString().contains(needle, ignoreCase = true) ||
-                BleConstants.format(uuid).contains(needle, ignoreCase = true)
+                    BleConstants.format(uuid).contains(needle, ignoreCase = true)
         }
     }
 }

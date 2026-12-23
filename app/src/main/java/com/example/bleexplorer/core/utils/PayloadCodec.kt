@@ -73,7 +73,12 @@ object PayloadCodec {
                 BleException.InvalidPayload("Hex input needs an even number of digits (got ${cleaned.length})"),
             )
         }
-        return Result.success(ByteArray(cleaned.length / 2) { i -> cleaned.substring(i * 2, i * 2 + 2).toInt(16).toByte() })
+        return Result.success(ByteArray(cleaned.length / 2) { i ->
+            cleaned.substring(
+                i * 2,
+                i * 2 + 2
+            ).toInt(16).toByte()
+        })
     }
 
     /**

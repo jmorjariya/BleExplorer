@@ -68,17 +68,29 @@ fun SignalStrengthIndicator(rssi: Int, modifier: Modifier = Modifier, showValue:
     )
     val track = MaterialTheme.colorScheme.outlineVariant
     Row(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "Signal $level of 4, $rssi dBm" },
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = "Signal $level of 4, $rssi dBm"
+        },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(Modifier.size(width = 22.dp, height = 16.dp)) { drawBars(animatedLevel, color, track) }
+        Canvas(Modifier.size(width = 22.dp, height = 16.dp)) {
+            drawBars(
+                animatedLevel,
+                color,
+                track
+            )
+        }
         if (showValue) Text("$rssi dBm", style = MaterialTheme.typography.labelMedium)
     }
 }
 
 /** Draws four rising bars, filling them up to [level] (fractional while animating). */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBars(level: Float, fill: Color, track: Color) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBars(
+    level: Float,
+    fill: Color,
+    track: Color
+) {
     val gap = size.width / 12
     val barWidth = (size.width - gap * 3) / 4
     repeat(4) { i ->

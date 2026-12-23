@@ -98,7 +98,8 @@ object BlePermissions {
      * @param context any context.
      * @return `true` when GATT connections are permitted.
      */
-    fun canConnect(context: Context): Boolean = connectPermission()?.let { isGranted(context, it) } ?: true
+    fun canConnect(context: Context): Boolean =
+        connectPermission()?.let { isGranted(context, it) } ?: true
 
     /**
      * Derives the overall status after a permission request.
@@ -112,7 +113,11 @@ object BlePermissions {
      * @param requestedBefore whether the app has requested these permissions before.
      * @return the derived [PermissionStatus].
      */
-    fun evaluate(allGranted: Boolean, anyRationale: Boolean, requestedBefore: Boolean): PermissionStatus = when {
+    fun evaluate(
+        allGranted: Boolean,
+        anyRationale: Boolean,
+        requestedBefore: Boolean
+    ): PermissionStatus = when {
         allGranted -> PermissionStatus.GRANTED
         !requestedBefore -> PermissionStatus.NOT_REQUESTED
         anyRationale -> PermissionStatus.DENIED

@@ -83,13 +83,19 @@ class AndroidBleGattClient(
     private val _mtu = MutableStateFlow(PayloadLimits.DEFAULT_MTU)
     override val mtu: StateFlow<Int> = _mtu.asStateFlow()
 
-    @Volatile private var gatt: BluetoothGatt? = null
-    @Volatile private var queue = BleOperationQueue(operationTimeoutMs, logger)
-    @Volatile private var connectResult: CompletableDeferred<Unit>? = null
-    @Volatile private var disconnectResult: CompletableDeferred<Unit>? = null
-    @Volatile private var disconnectRequested = false
+    @Volatile
+    private var gatt: BluetoothGatt? = null
+    @Volatile
+    private var queue = BleOperationQueue(operationTimeoutMs, logger)
+    @Volatile
+    private var connectResult: CompletableDeferred<Unit>? = null
+    @Volatile
+    private var disconnectResult: CompletableDeferred<Unit>? = null
+    @Volatile
+    private var disconnectRequested = false
 
-    private val characteristics = ConcurrentHashMap<CharacteristicRef, BluetoothGattCharacteristic>()
+    private val characteristics =
+        ConcurrentHashMap<CharacteristicRef, BluetoothGattCharacteristic>()
     private val subscriptionModes = ConcurrentHashMap<CharacteristicRef, NotificationMode>()
 
     private val callback = object : BluetoothGattCallback() {
@@ -120,34 +126,59 @@ class AndroidBleGattClient(
             if (status == GattStatus.SUCCESS) {
                 queue.complete(GattOperationType.DISCOVER_SERVICES, null, Unit)
             } else {
-                queue.fail(GattOperationType.DISCOVER_SERVICES, null, BleException.ServiceDiscoveryFailed(status))
+                queue.fail(
+                    GattOperationType.DISCOVER_SERVICES,
+                    null,
+                    BleException.ServiceDiscoveryFailed(status)
+                )
             }
         }
 
         /** API 33+ read callback carrying the value directly. */
-        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+        override fun onCharacteristicRead(
+            g: BluetoothGatt,
+            c: BluetoothGattCharacteristic,
+            value: ByteArray,
+            status: Int
+        ) {
             finishCharacteristicRead(c, value, status)
         }
 
         /** API ≤ 32 read callback; the value lives in the shared characteristic object. */
         @Deprecated("Used only below API 33")
-        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+        override fun onCharacteristicRead(
+            g: BluetoothGatt,
+            c: BluetoothGattCharacteristic,
+            status: Int
+        ) {
             @Suppress("DEPRECATION")
             finishCharacteristicRead(c, c.value ?: ByteArray(0), status)
         }
 
         /** Completes a characteristic write (also called for write-without-response). */
-        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+        override fun onCharacteristicWrite(
+            g: BluetoothGatt,
+            c: BluetoothGattCharacteristic,
+            status: Int
+        ) {
             val ref = c.toRef()
             if (status == GattStatus.SUCCESS) {
                 queue.complete(GattOperationType.WRITE_CHARACTERISTIC, ref, Unit)
             } else {
-                queue.fail(GattOperationType.WRITE_CHARACTERISTIC, ref, BleException.GattOperationFailed("Write", status))
+                queue.fail(
+                    GattOperationType.WRITE_CHARACTERISTIC,
+                    ref,
+                    BleException.GattOperationFailed("Write", status)
+                )
             }
         }
 
         /** API 33+ notification/indication callback. */
-        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+        override fun onCharacteristicChanged(
+            g: BluetoothGatt,
+            c: BluetoothGattCharacteristic,
+            value: ByteArray
+        ) {
             emitNotification(c, value)
         }
 
@@ -159,7 +190,12 @@ class AndroidBleGattClient(
         }
 
         /** API 33+ descriptor read callback. */
-        override fun onDescriptorRead(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int, value: ByteArray) {
+        override fun onDescriptorRead(
+            g: BluetoothGatt,
+            d: BluetoothGattDescriptor,
+            status: Int,
+            value: ByteArray
+        ) {
             finishDescriptorRead(d, value, status)
         }
 
@@ -176,7 +212,11 @@ class AndroidBleGattClient(
             if (status == GattStatus.SUCCESS) {
                 queue.complete(GattOperationType.WRITE_DESCRIPTOR, key, Unit)
             } else {
-                queue.fail(GattOperationType.WRITE_DESCRIPTOR, key, BleException.GattOperationFailed("Descriptor write", status))
+                queue.fail(
+                    GattOperationType.WRITE_DESCRIPTOR,
+                    key,
+                    BleException.GattOperationFailed("Descriptor write", status)
+                )
             }
         }
 
@@ -190,7 +230,11 @@ class AndroidBleGattClient(
                 logger.i(TAG, "$address MTU is now $mtu")
                 queue.complete(GattOperationType.REQUEST_MTU, null, mtu)
             } else {
-                queue.fail(GattOperationType.REQUEST_MTU, null, BleException.GattOperationFailed("MTU request", status))
+                queue.fail(
+                    GattOperationType.REQUEST_MTU,
+                    null,
+                    BleException.GattOperationFailed("MTU request", status)
+                )
             }
         }
 
@@ -199,7 +243,11 @@ class AndroidBleGattClient(
             if (status == GattStatus.SUCCESS) {
                 queue.complete(GattOperationType.READ_RSSI, null, rssi)
             } else {
-                queue.fail(GattOperationType.READ_RSSI, null, BleException.GattOperationFailed("RSSI read", status))
+                queue.fail(
+                    GattOperationType.READ_RSSI,
+                    null,
+                    BleException.GattOperationFailed("RSSI read", status)
+                )
             }
         }
     }
@@ -209,13 +257,16 @@ class AndroidBleGattClient(
      * transport. A dual-mode device would otherwise risk a BR/EDR connection.
      */
     override suspend fun connect(timeoutMs: Long) {
-        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
-            ?: throw BleException.BluetoothUnavailable()
+        val adapter =
+            context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+                ?: throw BleException.BluetoothUnavailable()
         if (!adapter.isEnabled) throw BleException.BluetoothDisabled()
         BlePermissions.connectPermission()?.let {
             if (!BlePermissions.isGranted(context, it)) throw BleException.PermissionDenied(it)
         }
-        if (!BluetoothAdapter.checkBluetoothAddress(address)) throw BleException.DeviceNotFound(address)
+        if (!BluetoothAdapter.checkBluetoothAddress(address)) throw BleException.DeviceNotFound(
+            address
+        )
 
         close() // Never keep two native connections to the same device.
         val device: BluetoothDevice = adapter.getRemoteDevice(address)
@@ -269,7 +320,10 @@ class AndroidBleGattClient(
     /** Runs discovery through the queue, then maps the native database to models. */
     override suspend fun discoverServices(): List<BleService> {
         val g = requireGatt()
-        queue.execute<Unit>(GattOperationType.DISCOVER_SERVICES, timeoutMs = BleConstants.SERVICE_DISCOVERY_TIMEOUT_MS) {
+        queue.execute<Unit>(
+            GattOperationType.DISCOVER_SERVICES,
+            timeoutMs = BleConstants.SERVICE_DISCOVERY_TIMEOUT_MS
+        ) {
             if (!g.discoverServices()) throw BleException.OperationRejected("Service discovery")
         }
         characteristics.clear()
@@ -280,14 +334,20 @@ class AndroidBleGattClient(
     override suspend fun readCharacteristic(ref: CharacteristicRef): ByteArray {
         val g = requireGatt()
         val c = requireCharacteristic(ref)
-        if (c.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) throw BleException.UnsupportedOperation("read")
+        if (c.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) throw BleException.UnsupportedOperation(
+            "read"
+        )
         return queue.execute(GattOperationType.READ_CHARACTERISTIC, ref) {
             if (!g.readCharacteristic(c)) throw BleException.OperationRejected("Read")
         }
     }
 
     /** Validates property and size, then writes using the API appropriate for this release. */
-    override suspend fun writeCharacteristic(ref: CharacteristicRef, data: ByteArray, writeType: WriteType) {
+    override suspend fun writeCharacteristic(
+        ref: CharacteristicRef,
+        data: ByteArray,
+        writeType: WriteType
+    ) {
         val g = requireGatt()
         val c = requireCharacteristic(ref)
         val required = when (writeType) {
@@ -303,7 +363,10 @@ class AndroidBleGattClient(
         queue.execute<Unit>(GattOperationType.WRITE_CHARACTERISTIC, ref) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val code = g.writeCharacteristic(c, data, androidType)
-                if (code != BluetoothStatusCodes.SUCCESS) throw BleException.OperationRejected("Write", "status code $code")
+                if (code != BluetoothStatusCodes.SUCCESS) throw BleException.OperationRejected(
+                    "Write",
+                    "status code $code"
+                )
             } else {
                 @Suppress("DEPRECATION")
                 c.writeType = androidType
@@ -326,14 +389,21 @@ class AndroidBleGattClient(
     }
 
     /** Writes a descriptor through the queue. */
-    override suspend fun writeDescriptor(ref: CharacteristicRef, descriptorUuid: UUID, data: ByteArray) {
+    override suspend fun writeDescriptor(
+        ref: CharacteristicRef,
+        descriptorUuid: UUID,
+        data: ByteArray
+    ) {
         val g = requireGatt()
         val d = requireCharacteristic(ref).getDescriptor(descriptorUuid)
             ?: throw BleException.AttributeNotFound("Descriptor $descriptorUuid")
         queue.execute<Unit>(GattOperationType.WRITE_DESCRIPTOR, ref to descriptorUuid) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val code = g.writeDescriptor(d, data)
-                if (code != BluetoothStatusCodes.SUCCESS) throw BleException.OperationRejected("Descriptor write", "status code $code")
+                if (code != BluetoothStatusCodes.SUCCESS) throw BleException.OperationRejected(
+                    "Descriptor write",
+                    "status code $code"
+                )
             } else {
                 @Suppress("DEPRECATION")
                 d.value = data
@@ -355,15 +425,25 @@ class AndroidBleGattClient(
         val c = requireCharacteristic(ref)
         val properties = CharacteristicProperty.fromBits(c.properties)
         when (mode) {
-            NotificationMode.NOTIFY -> if (CharacteristicProperty.NOTIFY !in properties) throw BleException.UnsupportedOperation("notifications")
-            NotificationMode.INDICATE -> if (CharacteristicProperty.INDICATE !in properties) throw BleException.UnsupportedOperation("indications")
+            NotificationMode.NOTIFY -> if (CharacteristicProperty.NOTIFY !in properties) throw BleException.UnsupportedOperation(
+                "notifications"
+            )
+
+            NotificationMode.INDICATE -> if (CharacteristicProperty.INDICATE !in properties) throw BleException.UnsupportedOperation(
+                "indications"
+            )
+
             NotificationMode.DISABLED -> Unit
         }
         if (c.getDescriptor(BleConstants.CCCD_UUID) == null) {
             throw BleException.AttributeNotFound("Client Characteristic Configuration Descriptor")
         }
         val enable = mode != NotificationMode.DISABLED
-        if (!g.setCharacteristicNotification(c, enable)) throw BleException.OperationRejected("Notification registration")
+        if (!g.setCharacteristicNotification(
+                c,
+                enable
+            )
+        ) throw BleException.OperationRejected("Notification registration")
         try {
             writeDescriptor(ref, BleConstants.CCCD_UUID, cccdValue(mode))
         } catch (error: Throwable) {
@@ -404,9 +484,10 @@ class AndroidBleGattClient(
 
     /** Starts system pairing; Android shows its own confirmation UI. */
     override fun createBond(): Boolean {
-        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return false
-        if (!BlePermissions.canConnect(context)) return false
-        return runCatching { adapter.getRemoteDevice(address).createBond() }.getOrDefault(false)
+        val adapter =
+            context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+                ?: return false
+        return BlePermissions.canConnect(context) && runCatching { adapter.getRemoteDevice(address).createBond() }.getOrDefault(false)
     }
 
     /**
@@ -448,7 +529,8 @@ class AndroidBleGattClient(
         } else {
             BleException.UnexpectedDisconnection(status)
         }
-        connectResult?.takeIf { !it.isCompleted }?.completeExceptionally(BleException.ConnectionFailed(status))
+        connectResult?.takeIf { !it.isCompleted }
+            ?.completeExceptionally(BleException.ConnectionFailed(status))
         queue.close(reason)
         gatt = null
         characteristics.clear()
@@ -459,12 +541,20 @@ class AndroidBleGattClient(
     }
 
     /** Routes a read result to the queue. */
-    private fun finishCharacteristicRead(c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+    private fun finishCharacteristicRead(
+        c: BluetoothGattCharacteristic,
+        value: ByteArray,
+        status: Int
+    ) {
         val ref = c.toRef()
         if (status == GattStatus.SUCCESS) {
             queue.complete(GattOperationType.READ_CHARACTERISTIC, ref, value.copyOf())
         } else {
-            queue.fail(GattOperationType.READ_CHARACTERISTIC, ref, BleException.GattOperationFailed("Read", status))
+            queue.fail(
+                GattOperationType.READ_CHARACTERISTIC,
+                ref,
+                BleException.GattOperationFailed("Read", status)
+            )
         }
     }
 
@@ -474,14 +564,19 @@ class AndroidBleGattClient(
         if (status == GattStatus.SUCCESS) {
             queue.complete(GattOperationType.READ_DESCRIPTOR, key, value.copyOf())
         } else {
-            queue.fail(GattOperationType.READ_DESCRIPTOR, key, BleException.GattOperationFailed("Descriptor read", status))
+            queue.fail(
+                GattOperationType.READ_DESCRIPTOR,
+                key,
+                BleException.GattOperationFailed("Descriptor read", status)
+            )
         }
     }
 
     /** Publishes an incoming notification/indication without blocking the Binder thread. */
     private fun emitNotification(c: BluetoothGattCharacteristic, value: ByteArray) {
         val ref = c.toRef()
-        val source = if (subscriptionModes[ref] == NotificationMode.INDICATE) ValueSource.INDICATION else ValueSource.NOTIFICATION
+        val source =
+            if (subscriptionModes[ref] == NotificationMode.INDICATE) ValueSource.INDICATION else ValueSource.NOTIFICATION
         _notifications.tryEmit(CharacteristicValue(ref, value.copyOf(), Instant.now(), source))
     }
 
@@ -490,7 +585,8 @@ class AndroidBleGattClient(
 
     /** Looks up the native characteristic for [ref]. */
     private fun requireCharacteristic(ref: CharacteristicRef): BluetoothGattCharacteristic =
-        characteristics[ref] ?: throw BleException.AttributeNotFound("Characteristic ${ref.characteristicUuid}")
+        characteristics[ref]
+            ?: throw BleException.AttributeNotFound("Characteristic ${ref.characteristicUuid}")
 
     /** Builds the stable reference for a native characteristic. */
     private fun BluetoothGattCharacteristic.toRef() = CharacteristicRef(

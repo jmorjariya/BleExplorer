@@ -2,6 +2,7 @@ package com.example.bleexplorer.presentation.terminal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.bleexplorer.core.common.ApplicationScope
 import com.example.bleexplorer.core.utils.DataFormat
 import com.example.bleexplorer.core.utils.PayloadCodec
 import com.example.bleexplorer.data.local.DevicePreferences
@@ -19,7 +20,6 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import com.example.bleexplorer.core.common.ApplicationScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -144,42 +144,51 @@ class BleTerminalViewModel @AssistedInject constructor(
     private var receiveJob: Job? = null
 
     /** Combined UI state. */
-    val uiState: StateFlow<TerminalUiState> = combine(repository.connection(address), local) { connection, l ->
-        TerminalUiState(
-            address = address,
-            deviceName = repository.device(address)?.name,
-            connectionState = connection.state,
-            channel = l.channel,
-            channelOptions = channelOptions(connection),
-            isOpen = l.channel != null && connection.subscriptions[l.channel.notify] == l.channel.notificationMode,
-            messages = l.messages,
-            format = l.format,
-            lineEnding = l.lineEnding,
-            packetMode = l.packetMode,
-            autoScroll = l.autoScroll,
-            mtu = connection.mtu,
-            message = l.message,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TerminalUiState(address))
+    val uiState: StateFlow<TerminalUiState> =
+        combine(repository.connection(address), local) { connection, l ->
+            TerminalUiState(
+                address = address,
+                deviceName = repository.device(address)?.name,
+                connectionState = connection.state,
+                channel = l.channel,
+                channelOptions = channelOptions(connection),
+                isOpen = l.channel != null && connection.subscriptions[l.channel.notify] == l.channel.notificationMode,
+                messages = l.messages,
+                format = l.format,
+                lineEnding = l.lineEnding,
+                packetMode = l.packetMode,
+                autoScroll = l.autoScroll,
+                mtu = connection.mtu,
+                message = l.message,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TerminalUiState(address))
 
     init {
         viewModelScope.launch {
             val settings = preferences.current()
-            local.update { it.copy(format = settings.terminalFormat, lineEnding = settings.lineEnding, packetMode = settings.packetMode) }
+            local.update {
+                it.copy(
+                    format = settings.terminalFormat,
+                    lineEnding = settings.lineEnding,
+                    packetMode = settings.packetMode
+                )
+            }
         }
         // Auto-select NUS when the device becomes ready; note disconnections in the log.
         viewModelScope.launch {
-            repository.connection(address).map { it.state to it.services }.distinctUntilChanged().collect { (state, services) ->
-                when {
-                    state == BleConnectionState.READY && local.value.channel == null ->
-                        NordicUartManager.findEndpoints(services)?.let { selectChannel(it) }
-                    state.isIdle && local.value.channel != null -> {
-                        info("Disconnected", MessageDirection.ERROR)
-                        receiveJob?.cancel()
-                        local.update { it.copy(channel = null) }
+            repository.connection(address).map { it.state to it.services }.distinctUntilChanged()
+                .collect { (state, services) ->
+                    when {
+                        state == BleConnectionState.READY && local.value.channel == null ->
+                            NordicUartManager.findEndpoints(services)?.let { selectChannel(it) }
+
+                        state.isIdle && local.value.channel != null -> {
+                            info("Disconnected", MessageDirection.ERROR)
+                            receiveJob?.cancel()
+                            local.update { it.copy(channel = null) }
+                        }
                     }
                 }
-            }
         }
         viewModelScope.launch {
             while (isActive) {
@@ -201,12 +210,24 @@ class BleTerminalViewModel @AssistedInject constructor(
             receiveJob?.cancel()
             receiveJob = viewModelScope.launch {
                 uart.incoming(address, channel).collect { value ->
-                    pending.add(TerminalMessage(ids.incrementAndGet(), MessageDirection.INCOMING, value.value, timestamp = value.timestamp))
+                    pending.add(
+                        TerminalMessage(
+                            ids.incrementAndGet(),
+                            MessageDirection.INCOMING,
+                            value.value,
+                            timestamp = value.timestamp
+                        )
+                    )
                 }
             }
             uart.open(address, channel)
                 .onSuccess { info(if (channel.isNordicUart) "Nordic UART Service connected" else "Channel opened") }
-                .onFailure { info("Could not enable notifications: ${it.message}", MessageDirection.ERROR) }
+                .onFailure {
+                    info(
+                        "Could not enable notifications: ${it.message}",
+                        MessageDirection.ERROR
+                    )
+                }
         }
     }
 
@@ -216,14 +237,23 @@ class BleTerminalViewModel @AssistedInject constructor(
      * @param input text typed by the user.
      */
     fun send(input: String) {
-        val channel = local.value.channel ?: return info("Select a channel first", MessageDirection.ERROR)
+        val channel =
+            local.value.channel ?: return info("Select a channel first", MessageDirection.ERROR)
         val format = local.value.format
         val encoded = PayloadCodec.encode(input, format).getOrElse { return message(it.message) }
-        val payload = if (format == DataFormat.HEX) encoded else encoded + local.value.lineEnding.bytes
+        val payload =
+            if (format == DataFormat.HEX) encoded else encoded + local.value.lineEnding.bytes
         viewModelScope.launch {
             uart.send(address, channel, payload, local.value.packetMode)
                 .onSuccess { packets ->
-                    pending.add(TerminalMessage(ids.incrementAndGet(), MessageDirection.OUTGOING, payload, timestamp = Instant.now()))
+                    pending.add(
+                        TerminalMessage(
+                            ids.incrementAndGet(),
+                            MessageDirection.OUTGOING,
+                            payload,
+                            timestamp = Instant.now()
+                        )
+                    )
                     if (packets > 1) info("Sent in $packets packets")
                 }
                 .onFailure { info("Send failed: ${it.message}", MessageDirection.ERROR) }
@@ -298,12 +328,19 @@ class BleTerminalViewModel @AssistedInject constructor(
     /** Builds selectable channels: NUS first, then every writable × notifiable pair. */
     private fun channelOptions(connection: DeviceConnection): List<ChannelOption> {
         val services = connection.services
-        val nus = NordicUartManager.findEndpoints(services)?.let { ChannelOption("Nordic UART Service", it) }
-        val writable = services.flatMap { s -> s.characteristics.filter { it.supportedWriteTypes.isNotEmpty() } }
-        val notifiable = services.flatMap { s -> s.characteristics.filter { it.canNotify || it.canIndicate } }
+        val nus = NordicUartManager.findEndpoints(services)
+            ?.let { ChannelOption("Nordic UART Service", it) }
+        val writable =
+            services.flatMap { s -> s.characteristics.filter { it.supportedWriteTypes.isNotEmpty() } }
+        val notifiable =
+            services.flatMap { s -> s.characteristics.filter { it.canNotify || it.canIndicate } }
         val generic = writable.flatMap { w ->
-            notifiable.mapNotNull { n -> NordicUartManager.channelFor(w, n)?.let { ChannelOption("${label(w)} → ${label(n)}", it) } }
-        }.filter { option -> nus == null || option.channel.write != nus.channel.write || option.channel.notify != nus.channel.notify }
+            notifiable.mapNotNull { n ->
+                NordicUartManager.channelFor(w, n)
+                    ?.let { ChannelOption("${label(w)} → ${label(n)}", it) }
+            }
+        }
+            .filter { option -> nus == null || option.channel.write != nus.channel.write || option.channel.notify != nus.channel.notify }
         return listOfNotNull(nus) + generic
     }
 
@@ -314,7 +351,14 @@ class BleTerminalViewModel @AssistedInject constructor(
 
     /** Appends a status line. */
     private fun info(text: String, direction: MessageDirection = MessageDirection.INFO) {
-        pending.add(TerminalMessage(ids.incrementAndGet(), direction, text = text, timestamp = Instant.now()))
+        pending.add(
+            TerminalMessage(
+                ids.incrementAndGet(),
+                direction,
+                text = text,
+                timestamp = Instant.now()
+            )
+        )
     }
 
     /** Moves pending lines into state in one update. */

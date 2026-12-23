@@ -53,7 +53,10 @@ class BlePermissionController(
  * @return the controller.
  */
 @Composable
-fun rememberBlePermissionController(requestedBefore: Boolean, onRequested: () -> Unit): BlePermissionController {
+fun rememberBlePermissionController(
+    requestedBefore: Boolean,
+    onRequested: () -> Unit
+): BlePermissionController {
     val context = LocalContext.current
     val permissions = remember { BlePermissions.required() }
     var refresh by remember { mutableIntStateOf(0) }
@@ -61,14 +64,20 @@ fun rememberBlePermissionController(requestedBefore: Boolean, onRequested: () ->
         refresh++
         onPauseOrDispose { }
     }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        onRequested()
-        refresh++
-    }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            onRequested()
+            refresh++
+        }
     val status = remember(refresh, requestedBefore) {
         val granted = permissions.all { BlePermissions.isGranted(context, it) }
         val activity = context.findActivity()
-        val rationale = activity != null && permissions.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        val rationale = activity != null && permissions.any {
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                it
+            )
+        }
         // A rationale can only be shown after a denial, so it also proves an earlier request.
         BlePermissions.evaluate(granted, rationale, requestedBefore || rationale)
     }
@@ -77,7 +86,10 @@ fun rememberBlePermissionController(requestedBefore: Boolean, onRequested: () ->
         request = { launcher.launch(permissions.toTypedArray()) },
         openAppSettings = {
             context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                )
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         },
@@ -94,14 +106,15 @@ fun rememberBlePermissionController(requestedBefore: Boolean, onRequested: () ->
 fun PermissionRequiredState(controller: BlePermissionController, modifier: Modifier = Modifier) {
     val explanation = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
         "BLE Explorer needs the Nearby devices permission to scan for and connect to Bluetooth devices. " +
-            "Scan results are never used to determine your location."
+                "Scan results are never used to determine your location."
     } else {
         "On this Android version, Bluetooth scanning requires the Location permission. " +
-            "BLE Explorer uses it only to receive scan results and never records your location."
+                "BLE Explorer uses it only to receive scan results and never records your location."
     }
     val (title, message) = when (controller.status) {
         PermissionStatus.PERMANENTLY_DENIED ->
             "Permission blocked" to "$explanation\n\nThe permission was denied permanently. Open Settings › Permissions to allow it."
+
         PermissionStatus.DENIED -> "Permission needed" to explanation
         else -> "Allow Bluetooth access" to explanation
     }

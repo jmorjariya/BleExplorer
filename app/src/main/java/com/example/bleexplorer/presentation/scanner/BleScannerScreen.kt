@@ -119,8 +119,12 @@ fun BleScannerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val permissions = rememberBlePermissionController(state.permissionsRequested, viewModel::onPermissionsRequested)
-    val enableBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val permissions = rememberBlePermissionController(
+        state.permissionsRequested,
+        viewModel::onPermissionsRequested
+    )
+    val enableBluetooth =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     ScannerContent(
         state = state,
         permissions = permissions,
@@ -142,7 +146,11 @@ fun BleScannerScreen(
                     .onFailure { viewModel.onPermissionError("Could not open the Bluetooth dialog") }
             },
             onOpenLocationSettings = {
-                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(
+                    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK
+                    )
+                )
             },
         ),
     )
@@ -200,7 +208,10 @@ fun ScannerContent(
             )
         },
         floatingActionButton = {
-            if (granted && bluetoothOn) ScanButton(state.scanStatus.isScanning, actions.onToggleScan)
+            if (granted && bluetoothOn) ScanButton(
+                state.scanStatus.isScanning,
+                actions.onToggleScan
+            )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -210,12 +221,19 @@ fun ScannerContent(
                 .fillMaxSize(),
         ) {
             if (!granted) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PermissionRequiredState(permissions) }
+                Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { PermissionRequiredState(permissions) }
                 return@Column
             }
             BluetoothStatusBanner(state, actions)
             ScanHeader(state)
-            AnimatedVisibility(visible = showFilters, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            AnimatedVisibility(
+                visible = showFilters,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
                 FilterPanel(state.filter, actions.onFilterChange, actions.onResetFilters)
             }
             DeviceList(state, selectedAddress, actions)
@@ -234,7 +252,12 @@ fun ScannerContent(
 private fun ScanButton(isScanning: Boolean, onClick: () -> Unit) {
     val rotation = if (isScanning && !LocalReducedMotion.current) {
         rememberInfiniteTransition(label = "fabSpin")
-            .animateFloat(0f, 360f, infiniteRepeatable(tween(1_600, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+            .animateFloat(
+                0f,
+                360f,
+                infiniteRepeatable(tween(1_600, easing = LinearEasing), RepeatMode.Restart),
+                label = "spin"
+            )
             .value
     } else {
         0f
@@ -246,16 +269,28 @@ private fun ScanButton(isScanning: Boolean, onClick: () -> Unit) {
             .testTag("scanButton")
             .semantics { contentDescription = if (isScanning) "Stop scan" else "Start scan" },
         icon = {
-            AnimatedContent(isScanning, transitionSpec = { scaleIn() togetherWith scaleOut() }, label = "fabIcon") { scanning ->
+            AnimatedContent(
+                isScanning,
+                transitionSpec = { scaleIn() togetherWith scaleOut() },
+                label = "fabIcon"
+            ) { scanning ->
                 if (scanning) {
                     Icon(Icons.Filled.Stop, contentDescription = null)
                 } else {
-                    Icon(Icons.Filled.Radar, contentDescription = null, modifier = Modifier.rotate(rotation))
+                    Icon(
+                        Icons.Filled.Radar,
+                        contentDescription = null,
+                        modifier = Modifier.rotate(rotation)
+                    )
                 }
             }
         },
         text = {
-            AnimatedContent(isScanning, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "fabText") { scanning ->
+            AnimatedContent(
+                isScanning,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "fabText"
+            ) { scanning ->
                 Text(if (scanning) "Stop scan" else "Scan")
             }
         },
@@ -272,14 +307,33 @@ private fun ScanButton(isScanning: Boolean, onClick: () -> Unit) {
 @Composable
 private fun BluetoothStatusBanner(state: ScannerUiState, actions: ScannerActions) {
     val problem = when {
-        state.availability == BluetoothAvailability.UNAVAILABLE -> Triple(Icons.Filled.BluetoothDisabled, state.availability.label, null)
+        state.availability == BluetoothAvailability.UNAVAILABLE -> Triple(
+            Icons.Filled.BluetoothDisabled,
+            state.availability.label,
+            null
+        )
+
         state.availability != BluetoothAvailability.ON ->
-            Triple(Icons.Filled.BluetoothDisabled, state.availability.label, "Turn on" to actions.onEnableBluetooth)
+            Triple(
+                Icons.Filled.BluetoothDisabled,
+                state.availability.label,
+                "Turn on" to actions.onEnableBluetooth
+            )
+
         state.locationServicesOff ->
-            Triple(Icons.Filled.LocationOff, "Location services are off; Android 11 and below need them for scanning", "Settings" to actions.onOpenLocationSettings)
+            Triple(
+                Icons.Filled.LocationOff,
+                "Location services are off; Android 11 and below need them for scanning",
+                "Settings" to actions.onOpenLocationSettings
+            )
+
         else -> null
     }
-    AnimatedVisibility(visible = problem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    AnimatedVisibility(
+        visible = problem != null,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut()
+    ) {
         problem ?: return@AnimatedVisibility
         Card(
             modifier = Modifier
@@ -287,9 +341,21 @@ private fun BluetoothStatusBanner(state: ScannerUiState, actions: ScannerActions
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         ) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(problem.first, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                Text(problem.second, Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+            Row(
+                Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    problem.first,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Text(
+                    problem.second,
+                    Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
                 problem.third?.let { (label, action) -> TextButton(onClick = action) { Text(label) } }
             }
         }
@@ -321,7 +387,9 @@ private fun ScanHeader(state: ScannerUiState) {
         ScanningAnimation(isScanning = status.isScanning, size = 72.dp)
         Column(Modifier.weight(1f)) {
             val headline = when {
-                status.isScanning -> "Scanning… ${elapsedSeconds}s" + (status.timeoutMillis?.let { " / ${it / 1000}s" } ?: "")
+                status.isScanning -> "Scanning… ${elapsedSeconds}s" + (status.timeoutMillis?.let { " / ${it / 1000}s" }
+                    ?: "")
+
                 status.errorMessage != null -> "Scan stopped"
                 status.stoppedByTimeout -> "Scan finished (timeout)"
                 else -> "Not scanning"
@@ -332,9 +400,17 @@ private fun ScanHeader(state: ScannerUiState) {
             } else {
                 "${state.devices.size} of ${state.totalDevices} devices (filtered)"
             }
-            Text(count, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("deviceCount"))
+            Text(
+                count,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("deviceCount")
+            )
             status.errorMessage?.takeIf { !status.isScanning }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -349,7 +425,11 @@ private fun ScanHeader(state: ScannerUiState) {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FilterPanel(filter: ScanFilterState, onChange: ((ScanFilterState) -> ScanFilterState) -> Unit, onReset: () -> Unit) {
+private fun FilterPanel(
+    filter: ScanFilterState,
+    onChange: ((ScanFilterState) -> ScanFilterState) -> Unit,
+    onReset: () -> Unit
+) {
     Card(
         Modifier
             .fillMaxWidth()
@@ -357,13 +437,46 @@ private fun FilterPanel(filter: ScanFilterState, onChange: ((ScanFilterState) ->
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val keyboard = KeyboardOptions(imeAction = ImeAction.Next)
-            OutlinedTextField(filter.name, { v -> onChange { it.copy(name = v) } }, label = { Text("Device name") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(filter.address, { v -> onChange { it.copy(address = v) } }, label = { Text("MAC address") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(filter.serviceUuid, { v -> onChange { it.copy(serviceUuid = v) } }, label = { Text("Service UUID (e.g. 180D)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            RssiRangeSlider(filter.minRssi, filter.maxRssi) { min, max -> onChange { it.copy(minRssi = min, maxRssi = max) } }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(filter.nordicOnly, { onChange { it.copy(nordicOnly = !it.nordicOnly) } }, label = { Text("Nordic only") })
-                FilterChip(filter.hideUnnamed, { onChange { it.copy(hideUnnamed = !it.hideUnnamed) } }, label = { Text("Hide unnamed") })
+            OutlinedTextField(
+                filter.name,
+                { v -> onChange { it.copy(name = v) } },
+                label = { Text("Device name") },
+                singleLine = true,
+                keyboardOptions = keyboard,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                filter.address,
+                { v -> onChange { it.copy(address = v) } },
+                label = { Text("MAC address") },
+                singleLine = true,
+                keyboardOptions = keyboard,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                filter.serviceUuid,
+                { v -> onChange { it.copy(serviceUuid = v) } },
+                label = { Text("Service UUID (e.g. 180D)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            RssiRangeSlider(
+                filter.minRssi,
+                filter.maxRssi
+            ) { min, max -> onChange { it.copy(minRssi = min, maxRssi = max) } }
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(
+                    8.dp
+                )
+            ) {
+                FilterChip(
+                    filter.nordicOnly,
+                    { onChange { it.copy(nordicOnly = !it.nordicOnly) } },
+                    label = { Text("Nordic only") })
+                FilterChip(
+                    filter.hideUnnamed,
+                    { onChange { it.copy(hideUnnamed = !it.hideUnnamed) } },
+                    label = { Text("Hide unnamed") })
                 TextButton(onClick = onReset, enabled = filter.isActive) { Text("Reset") }
             }
         }
@@ -383,7 +496,10 @@ private fun FilterPanel(filter: ScanFilterState, onChange: ((ScanFilterState) ->
 @Composable
 private fun RssiRangeSlider(min: Int, max: Int, onCommit: (Int, Int) -> Unit) {
     val state = remember(min, max) { RangeSliderState(min.toFloat(), max.toFloat(), 0, -100f..0f) }
-    Text("RSSI ${state.startValue.toInt()} to ${state.endValue.toInt()} dBm", style = MaterialTheme.typography.labelLarge)
+    Text(
+        "RSSI ${state.startValue.toInt()} to ${state.endValue.toInt()} dBm",
+        style = MaterialTheme.typography.labelLarge
+    )
     RangeSlider(
         state = state,
         onValueChange = { range ->
@@ -418,7 +534,12 @@ private fun DeviceList(state: ScannerUiState, selectedAddress: String?, actions:
                     "${state.totalDevices} devices are hidden by your filters.",
                     action = { TextButton(onClick = actions.onResetFilters) { Text("Reset filters") } },
                 )
-                else -> EmptyState(Icons.Filled.Radar, "No devices yet", "Tap Scan to discover nearby Bluetooth Low Energy devices.")
+
+                else -> EmptyState(
+                    Icons.Filled.Radar,
+                    "No devices yet",
+                    "Tap Scan to discover nearby Bluetooth Low Energy devices."
+                )
             }
         }
         return
@@ -433,7 +554,8 @@ private fun DeviceList(state: ScannerUiState, selectedAddress: String?, actions:
         items(state.devices, key = { it.address }) { device ->
             BleDeviceCard(
                 device = device,
-                connectionState = state.connectionStates[device.address] ?: BleConnectionState.DISCONNECTED,
+                connectionState = state.connectionStates[device.address]
+                    ?: BleConnectionState.DISCONNECTED,
                 selected = device.address == selectedAddress,
                 onClick = { actions.onDeviceClick(device.address) },
                 onConnect = { actions.onConnect(device.address) },

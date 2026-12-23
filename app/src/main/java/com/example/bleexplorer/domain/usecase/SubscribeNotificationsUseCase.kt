@@ -15,6 +15,10 @@ class SubscribeNotificationsUseCase @Inject constructor(private val repository: 
      * @param mode NOTIFY, INDICATE or DISABLED.
      * @return success or the failure (e.g. missing CCCD, unsupported property).
      */
-    suspend operator fun invoke(address: String, ref: CharacteristicRef, mode: NotificationMode): Result<Unit> =
+    suspend operator fun invoke(
+        address: String,
+        ref: CharacteristicRef,
+        mode: NotificationMode
+    ): Result<Unit> =
         repository.setNotificationMode(address, ref, mode)
 }

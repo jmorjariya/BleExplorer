@@ -99,21 +99,28 @@ data class TerminalActions(
  */
 @Composable
 fun BleTerminalScreen(address: String, onBack: () -> Unit) {
-    val viewModel = hiltViewModel<BleTerminalViewModel, BleTerminalViewModel.Factory>(key = "terminal-$address") { it.create(address) }
+    val viewModel =
+        hiltViewModel<BleTerminalViewModel, BleTerminalViewModel.Factory>(key = "terminal-$address") {
+            it.create(address)
+        }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val text = viewModel.exportText()
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }.isSuccess
+    val export =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val text = viewModel.exportText()
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)
+                            ?.use { it.write(text.toByteArray()) }
+                    }.isSuccess
+                }
+                viewModel.message(if (ok) "Log exported" else "Export failed")
             }
-            viewModel.message(if (ok) "Log exported" else "Export failed")
         }
-    }
     TerminalContent(
         state = state,
         onBack = onBack,
@@ -128,7 +135,16 @@ fun BleTerminalScreen(address: String, onBack: () -> Unit) {
             onClear = viewModel::clear,
             onExport = { export.launch("ble-terminal-${address.replace(":", "")}.txt") },
             onCopy = { text ->
-                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("BLE message", text))) }
+                scope.launch {
+                    clipboard.setClipEntry(
+                        ClipEntry(
+                            ClipData.newPlainText(
+                                "BLE message",
+                                text
+                            )
+                        )
+                    )
+                }
                 viewModel.message("Copied")
             },
         ),
@@ -145,7 +161,12 @@ fun BleTerminalScreen(address: String, onBack: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminalContent(state: TerminalUiState, onBack: (() -> Unit)?, onMessageShown: () -> Unit, actions: TerminalActions) {
+fun TerminalContent(
+    state: TerminalUiState,
+    onBack: (() -> Unit)?,
+    onMessageShown: () -> Unit,
+    actions: TerminalActions
+) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); onMessageShown() } }
     var menu by remember { mutableStateOf(false) }
@@ -158,14 +179,41 @@ fun TerminalContent(state: TerminalUiState, onBack: (() -> Unit)?, onMessageShow
                         Text(state.address, style = MaterialTheme.typography.labelSmall)
                     }
                 },
-                navigationIcon = { onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } } },
-                actions = {
-                    IconToggleButton(checked = state.autoScroll, onCheckedChange = { actions.onToggleAutoScroll() }) {
-                        Icon(Icons.Filled.VerticalAlignBottom, if (state.autoScroll) "Auto-scroll on" else "Auto-scroll off")
+                navigationIcon = {
+                    onBack?.let {
+                        IconButton(onClick = it) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                "Back"
+                            )
+                        }
                     }
-                    IconButton(onClick = actions.onClear) { Icon(Icons.Filled.DeleteSweep, "Clear terminal") }
-                    IconButton(onClick = actions.onExport, enabled = state.messages.isNotEmpty()) { Icon(Icons.Filled.FileDownload, "Export log") }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Terminal options") }
+                },
+                actions = {
+                    IconToggleButton(
+                        checked = state.autoScroll,
+                        onCheckedChange = { actions.onToggleAutoScroll() }) {
+                        Icon(
+                            Icons.Filled.VerticalAlignBottom,
+                            if (state.autoScroll) "Auto-scroll on" else "Auto-scroll off"
+                        )
+                    }
+                    IconButton(onClick = actions.onClear) {
+                        Icon(
+                            Icons.Filled.DeleteSweep,
+                            "Clear terminal"
+                        )
+                    }
+                    IconButton(
+                        onClick = actions.onExport,
+                        enabled = state.messages.isNotEmpty()
+                    ) { Icon(Icons.Filled.FileDownload, "Export log") }
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            "Terminal options"
+                        )
+                    }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         LineEnding.entries.forEach { ending ->
                             DropdownMenuItem(
@@ -195,11 +243,25 @@ fun TerminalContent(state: TerminalUiState, onBack: (() -> Unit)?, onMessageShow
             StatusRow(state)
             when {
                 state.connectionState != BleConnectionState.READY && state.messages.isEmpty() ->
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        EmptyState(Icons.Filled.LinkOff, "Not connected", "Connect to the device from the Devices tab to use the terminal.")
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(), contentAlignment = Alignment.Center
+                    ) {
+                        EmptyState(
+                            Icons.Filled.LinkOff,
+                            "Not connected",
+                            "Connect to the device from the Devices tab to use the terminal."
+                        )
                     }
+
                 state.channel == null && state.connectionState == BleConnectionState.READY ->
-                    ChannelPicker(state.channelOptions, actions.onSelectChannel, Modifier.weight(1f))
+                    ChannelPicker(
+                        state.channelOptions,
+                        actions.onSelectChannel,
+                        Modifier.weight(1f)
+                    )
+
                 else -> MessageList(state, actions.onCopy, Modifier.weight(1f))
             }
             InputBar(state, actions)
@@ -214,16 +276,27 @@ fun TerminalContent(state: TerminalUiState, onBack: (() -> Unit)?, onMessageShow
  */
 @Composable
 private fun StatusRow(state: TerminalUiState) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ConnectionStatusIndicator(state.connectionState, Modifier.weight(1f))
-            Text("MTU ${state.mtu} · ${PayloadLimits.packetPayload(state.mtu)} B/packet", style = MaterialTheme.typography.labelMedium)
+            Text(
+                "MTU ${state.mtu} · ${PayloadLimits.packetPayload(state.mtu)} B/packet",
+                style = MaterialTheme.typography.labelMedium
+            )
         }
         state.channel?.let { ch ->
             Text(
                 (if (ch.isNordicUart) "Nordic UART · " else "") +
-                    "Service ${BleConstants.format(ch.write.serviceUuid)} · TX→ ${BleConstants.format(ch.write.characteristicUuid)} · RX← ${BleConstants.format(ch.notify.characteristicUuid)}" +
-                    if (state.isOpen) "" else " (not subscribed)",
+                        "Service ${BleConstants.format(ch.write.serviceUuid)} · TX→ ${
+                            BleConstants.format(
+                                ch.write.characteristicUuid
+                            )
+                        } · RX← ${BleConstants.format(ch.notify.characteristicUuid)}" +
+                        if (state.isOpen) "" else " (not subscribed)",
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 2,
             )
@@ -239,15 +312,32 @@ private fun StatusRow(state: TerminalUiState) {
  * @param modifier layout modifier.
  */
 @Composable
-private fun ChannelPicker(options: List<ChannelOption>, onSelect: (ChannelOption) -> Unit, modifier: Modifier) {
+private fun ChannelPicker(
+    options: List<ChannelOption>,
+    onSelect: (ChannelOption) -> Unit,
+    modifier: Modifier
+) {
     if (options.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            EmptyState(Icons.Filled.LinkOff, "No usable channel", "This device has no characteristic pair that can both send and receive data.")
+            EmptyState(
+                Icons.Filled.LinkOff,
+                "No usable channel",
+                "This device has no characteristic pair that can both send and receive data."
+            )
         }
         return
     }
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("No Nordic UART Service found. Choose characteristics to use:", style = MaterialTheme.typography.titleSmall) }
+    LazyColumn(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Text(
+                "No Nordic UART Service found. Choose characteristics to use:",
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
         items(options, key = { "${it.channel.write}-${it.channel.notify}" }) { option ->
             Card(onClick = { onSelect(option) }, modifier = Modifier.fillMaxWidth()) {
                 Text(option.label, Modifier.padding(16.dp), style = MonoTextStyle)
@@ -269,7 +359,9 @@ private fun MessageList(state: TerminalUiState, onCopy: (String) -> Unit, modifi
     val reduced = LocalReducedMotion.current
     LaunchedEffect(state.messages.size, state.autoScroll) {
         if (state.autoScroll && state.messages.isNotEmpty()) {
-            if (reduced) listState.scrollToItem(state.messages.lastIndex) else listState.animateScrollToItem(state.messages.lastIndex)
+            if (reduced) listState.scrollToItem(state.messages.lastIndex) else listState.animateScrollToItem(
+                state.messages.lastIndex
+            )
         }
     }
     LazyColumn(
@@ -280,7 +372,13 @@ private fun MessageList(state: TerminalUiState, onCopy: (String) -> Unit, modifi
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items(state.messages, key = { it.id }) { message -> MessageBubble(message, state.format, onCopy) }
+        items(state.messages, key = { it.id }) { message ->
+            MessageBubble(
+                message,
+                state.format,
+                onCopy
+            )
+        }
     }
 }
 
@@ -302,20 +400,35 @@ private fun MessageBubble(message: TerminalMessage, format: DataFormat, onCopy: 
             color = if (message.direction == MessageDirection.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
         )
+
         else -> {
             val incoming = message.direction == MessageDirection.INCOMING
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (incoming) Arrangement.Start else Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = if (incoming) Arrangement.Start else Arrangement.End
+            ) {
                 Surface(
                     color = if (incoming) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.widthIn(max = 560.dp),
                 ) {
-                    Row(Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(Modifier.weight(1f, fill = false)) {
-                            Text("${if (incoming) "◀ RX" else "▶ TX"} $time · ${message.bytes.size} B", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "${if (incoming) "◀ RX" else "▶ TX"} $time · ${message.bytes.size} B",
+                                style = MaterialTheme.typography.labelSmall
+                            )
                             Text(text, style = MonoTextStyle)
                         }
-                        IconButton(onClick = { onCopy(text) }) { Icon(Icons.Filled.ContentCopy, "Copy message") }
+                        IconButton(onClick = { onCopy(text) }) {
+                            Icon(
+                                Icons.Filled.ContentCopy,
+                                "Copy message"
+                            )
+                        }
                     }
                 }
             }
@@ -340,9 +453,17 @@ private fun InputBar(state: TerminalUiState, actions: TerminalActions) {
         }
     }
     Surface(tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FormatSelector(state.format, actions.onFormat)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },

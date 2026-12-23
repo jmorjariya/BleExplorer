@@ -11,7 +11,8 @@ import java.util.UUID
  */
 object UuidNameResolver {
     private val services = GattUuidNames.services + NordicUuidRegistry.serviceNames
-    private val characteristics = GattUuidNames.characteristics + NordicUuidRegistry.characteristicNames
+    private val characteristics =
+        GattUuidNames.characteristics + NordicUuidRegistry.characteristicNames
 
     /**
      * Returns the name of a service.

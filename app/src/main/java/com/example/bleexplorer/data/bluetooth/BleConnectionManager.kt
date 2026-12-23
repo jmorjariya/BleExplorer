@@ -78,7 +78,8 @@ class BleConnectionManager @Inject constructor(
     private val sessionJobs = ConcurrentHashMap<String, List<Job>>()
     private val rssiJobs = ConcurrentHashMap<String, Job>()
     private val options = ConcurrentHashMap<String, ConnectOptions>()
-    private val pendingValues = ConcurrentHashMap<String, ConcurrentHashMap<CharacteristicRef, CharacteristicValue>>()
+    private val pendingValues =
+        ConcurrentHashMap<String, ConcurrentHashMap<CharacteristicRef, CharacteristicValue>>()
 
     private val _connections = MutableStateFlow<Map<String, DeviceConnection>>(emptyMap())
 
@@ -100,8 +101,14 @@ class BleConnectionManager @Inject constructor(
                 return false
             }
             options[address] = connectOptions
-            updateState(address) { DeviceConnection(address = address, state = BleConnectionState.CONNECTING) }
-            connectJobs[address] = scope.launch(ioDispatcher) { runConnection(address, attempt = 0) }
+            updateState(address) {
+                DeviceConnection(
+                    address = address,
+                    state = BleConnectionState.CONNECTING
+                )
+            }
+            connectJobs[address] =
+                scope.launch(ioDispatcher) { runConnection(address, attempt = 0) }
             return true
         }
     }
@@ -117,7 +124,12 @@ class BleConnectionManager @Inject constructor(
         stopRssiPolling(address)
         val client = clients[address]
         if (client == null) {
-            updateState(address) { it.copy(state = BleConnectionState.DISCONNECTED, reconnectAttempt = 0) }
+            updateState(address) {
+                it.copy(
+                    state = BleConnectionState.DISCONNECTED,
+                    reconnectAttempt = 0
+                )
+            }
             return
         }
         updateState(address) { it.copy(state = BleConnectionState.DISCONNECTING) }
@@ -142,10 +154,21 @@ class BleConnectionManager @Inject constructor(
         updateState(address) { it.copy(state = BleConnectionState.DISCOVERING_SERVICES) }
         return try {
             val services = client.discoverServices()
-            updateState(address) { it.copy(state = BleConnectionState.READY, services = services, subscriptions = emptyMap()) }
+            updateState(address) {
+                it.copy(
+                    state = BleConnectionState.READY,
+                    services = services,
+                    subscriptions = emptyMap()
+                )
+            }
             services
         } catch (error: BleException) {
-            updateState(address) { it.copy(state = BleConnectionState.READY, errorMessage = error.message) }
+            updateState(address) {
+                it.copy(
+                    state = BleConnectionState.READY,
+                    errorMessage = error.message
+                )
+            }
             throw error
         }
     }
@@ -162,7 +185,12 @@ class BleConnectionManager @Inject constructor(
     }
 
     /** Writes a characteristic and records what was written. */
-    suspend fun write(address: String, ref: CharacteristicRef, data: ByteArray, writeType: WriteType) {
+    suspend fun write(
+        address: String,
+        ref: CharacteristicRef,
+        data: ByteArray,
+        writeType: WriteType
+    ) {
         readyClient(address).writeCharacteristic(ref, data, writeType)
         recordValue(address, CharacteristicValue(ref, data, Instant.now(), ValueSource.WRITE))
     }
@@ -172,16 +200,26 @@ class BleConnectionManager @Inject constructor(
         readyClient(address).readDescriptor(ref, uuid)
 
     /** Writes a descriptor. */
-    suspend fun writeDescriptor(address: String, ref: CharacteristicRef, uuid: UUID, data: ByteArray) =
+    suspend fun writeDescriptor(
+        address: String,
+        ref: CharacteristicRef,
+        uuid: UUID,
+        data: ByteArray
+    ) =
         readyClient(address).writeDescriptor(ref, uuid, data)
 
     /**
      * Changes the CCCD and records the new subscription only after the remote write succeeded.
      */
-    suspend fun setNotificationMode(address: String, ref: CharacteristicRef, mode: NotificationMode) {
+    suspend fun setNotificationMode(
+        address: String,
+        ref: CharacteristicRef,
+        mode: NotificationMode
+    ) {
         readyClient(address).setNotificationMode(ref, mode)
         updateState(address) {
-            val subs = if (mode == NotificationMode.DISABLED) it.subscriptions - ref else it.subscriptions + (ref to mode)
+            val subs =
+                if (mode == NotificationMode.DISABLED) it.subscriptions - ref else it.subscriptions + (ref to mode)
             it.copy(subscriptions = subs)
         }
     }
@@ -258,10 +296,21 @@ class BleConnectionManager @Inject constructor(
         val client = clientFor(address)
         val opts = options[address] ?: ConnectOptions()
         try {
-            updateState(address) { it.copy(state = BleConnectionState.CONNECTING, errorMessage = null, reconnectAttempt = attempt) }
+            updateState(address) {
+                it.copy(
+                    state = BleConnectionState.CONNECTING,
+                    errorMessage = null,
+                    reconnectAttempt = attempt
+                )
+            }
             connectWithRetry(client, opts.timeoutMs)
             startSession(address, client)
-            updateState(address) { it.copy(state = BleConnectionState.CONNECTED, mtu = client.mtu.value) }
+            updateState(address) {
+                it.copy(
+                    state = BleConnectionState.CONNECTED,
+                    mtu = client.mtu.value
+                )
+            }
             updateState(address) { it.copy(state = BleConnectionState.DISCOVERING_SERVICES) }
             val services = client.discoverServices()
             opts.requestMtu?.let { mtu ->
@@ -287,7 +336,11 @@ class BleConnectionManager @Inject constructor(
             logger.e(TAG, "Connection to $address failed", error)
             client.close()
             cancelSession(address)
-            updateState(address) { disconnectedState(it, error.message ?: "Connection failed").copy(state = BleConnectionState.ERROR) }
+            updateState(address) {
+                disconnectedState(it, error.message ?: "Connection failed").copy(
+                    state = BleConnectionState.ERROR
+                )
+            }
             if (opts.autoReconnect && attempt > 0) scheduleReconnect(address, attempt)
         }
     }
@@ -350,7 +403,12 @@ class BleConnectionManager @Inject constructor(
         val error = BleException.UnexpectedDisconnection(event.status)
         logger.w(TAG, "$address: ${error.message}")
         cancelSession(address)
-        updateState(address) { disconnectedState(it, error.message).copy(state = BleConnectionState.ERROR) }
+        updateState(address) {
+            disconnectedState(
+                it,
+                error.message
+            ).copy(state = BleConnectionState.ERROR)
+        }
         if (options[address]?.autoReconnect == true) scheduleReconnect(address, attempt = 0)
     }
 
@@ -379,13 +437,14 @@ class BleConnectionManager @Inject constructor(
     private fun readyClient(address: String, allowConnected: Boolean = false): BleGattClient {
         val state = _connections.value[address]?.state
         val ok = state == BleConnectionState.READY ||
-            (allowConnected && (state == BleConnectionState.CONNECTED || state == BleConnectionState.DISCOVERING_SERVICES))
+                (allowConnected && (state == BleConnectionState.CONNECTED || state == BleConnectionState.DISCOVERING_SERVICES))
         if (!ok) throw BleException.NotConnected(address)
         return clients[address] ?: throw BleException.NotConnected(address)
     }
 
     /** Returns the single client for [address], creating it on first use. */
-    private fun clientFor(address: String): BleGattClient = clients.getOrPut(address) { clientFactory.create(address) }
+    private fun clientFor(address: String): BleGattClient =
+        clients.getOrPut(address) { clientFactory.create(address) }
 
     /** Records a value in [DeviceConnection.latestValues] immediately (user-initiated ops). */
     private fun recordValue(address: String, value: CharacteristicValue) {

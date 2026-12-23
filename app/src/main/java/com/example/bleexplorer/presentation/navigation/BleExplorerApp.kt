@@ -6,10 +6,13 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -19,9 +22,6 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,7 +50,12 @@ import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 
 /** A top-level destination shown in the navigation bar/rail. */
-private data class TopLevel(val route: Route, val routeClass: KClass<*>, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class TopLevel(
+    val route: Route,
+    val routeClass: KClass<*>,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
 
 private val topLevelDestinations = listOf(
     TopLevel(Route.Devices, Route.Devices::class, "Devices", Icons.Filled.Bluetooth),
@@ -76,9 +81,10 @@ fun BleExplorerApp() {
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             topLevelDestinations.forEach { top ->
-                val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true ||
-                    (top.route == Route.TerminalHome && destination?.hasRoute(Route.Terminal::class) == true) ||
-                    (top.route == Route.Devices && destination?.hasRoute(Route.Gatt::class) == true)
+                val selected =
+                    destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true ||
+                            (top.route == Route.TerminalHome && destination?.hasRoute(Route.Terminal::class) == true) ||
+                            (top.route == Route.Devices && destination?.hasRoute(Route.Gatt::class) == true)
                 item(
                     selected = selected,
                     onClick = { navController.navigateTopLevel(top.route) },
@@ -115,14 +121,21 @@ private fun NavHostController.navigateTopLevel(route: Route) {
 private fun AppNavHost(navController: NavHostController) {
     val reduced = LocalReducedMotion.current
     val enter: AnimatedContentTransitionScope<*>.() -> EnterTransition = {
-        if (reduced) EnterTransition.None else fadeIn(tween(220)) + slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(220)) { it / 8 }
+        if (reduced) EnterTransition.None else fadeIn(tween(220)) + slideIntoContainer(
+            AnimatedContentTransitionScope.SlideDirection.Start,
+            tween(220)
+        ) { it / 8 }
     }
     val exit: AnimatedContentTransitionScope<*>.() -> ExitTransition = {
         if (reduced) ExitTransition.None else fadeOut(tween(180))
     }
-    val popEnter: AnimatedContentTransitionScope<*>.() -> EnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(220)) }
+    val popEnter: AnimatedContentTransitionScope<*>.() -> EnterTransition =
+        { if (reduced) EnterTransition.None else fadeIn(tween(220)) }
     val popExit: AnimatedContentTransitionScope<*>.() -> ExitTransition = {
-        if (reduced) ExitTransition.None else fadeOut(tween(180)) + slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(220)) { it / 8 }
+        if (reduced) ExitTransition.None else fadeOut(tween(180)) + slideOutOfContainer(
+            AnimatedContentTransitionScope.SlideDirection.End,
+            tween(220)
+        ) { it / 8 }
     }
     NavHost(
         navController = navController,
@@ -139,13 +152,17 @@ private fun AppNavHost(navController: NavHostController) {
             )
         }
         composable<Route.Gatt> { entry ->
-            GattExplorerScreen(address = entry.toRoute<Route.Gatt>().address, onBack = { navController.popBackStack() })
+            GattExplorerScreen(
+                address = entry.toRoute<Route.Gatt>().address,
+                onBack = { navController.popBackStack() })
         }
         composable<Route.TerminalHome> {
             TerminalHomeScreen(onOpen = { navController.navigate(Route.Terminal(it)) })
         }
         composable<Route.Terminal> { entry ->
-            BleTerminalScreen(address = entry.toRoute<Route.Terminal>().address, onBack = { navController.popBackStack() })
+            BleTerminalScreen(
+                address = entry.toRoute<Route.Terminal>().address,
+                onBack = { navController.popBackStack() })
         }
         composable<Route.Settings> { SettingsScreen() }
     }
@@ -168,8 +185,10 @@ private fun DevicesListDetail(onOpenGatt: (String) -> Unit, onOpenTerminal: (Str
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
     val scope = rememberCoroutineScope()
     val scannerViewModel = hiltViewModel<BleScannerViewModel>()
-    val selected = navigator.currentDestination?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }?.contentKey
-    val listVisible = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
+    val selected =
+        navigator.currentDestination?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }?.contentKey
+    val listVisible =
+        navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
     NavigableListDetailPaneScaffold(
         navigator = navigator,
         listPane = {
@@ -177,7 +196,14 @@ private fun DevicesListDetail(onOpenGatt: (String) -> Unit, onOpenTerminal: (Str
                 BleScannerScreen(
                     viewModel = scannerViewModel,
                     selectedAddress = selected,
-                    onDeviceClick = { address -> scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, address) } },
+                    onDeviceClick = { address ->
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Detail,
+                                address
+                            )
+                        }
+                    },
                 )
             }
         },
@@ -193,7 +219,11 @@ private fun DevicesListDetail(onOpenGatt: (String) -> Unit, onOpenTerminal: (Str
                     )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyState(Icons.Filled.TouchApp, "Select a device", "Choose a device from the list to see its details and GATT services.")
+                        EmptyState(
+                            Icons.Filled.TouchApp,
+                            "Select a device",
+                            "Choose a device from the list to see its details and GATT services."
+                        )
                     }
                 }
             }

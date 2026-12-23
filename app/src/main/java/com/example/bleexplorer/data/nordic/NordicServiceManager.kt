@@ -80,10 +80,14 @@ class NordicServiceManager @Inject constructor(
      * @param services discovered services.
      * @return the readable entries, or `null` when the service is absent.
      */
-    suspend fun readDeviceInformation(address: String, services: List<BleService>): DeviceInformation? {
+    suspend fun readDeviceInformation(
+        address: String,
+        services: List<BleService>
+    ): DeviceInformation? {
         val dis = services.firstOrNull { it.uuid == DEVICE_INFORMATION_SERVICE } ?: return null
         val entries = dis.characteristics.filter { it.canRead }.mapNotNull { characteristic ->
-            val name = UuidNameResolver.characteristicName(characteristic.uuid) ?: characteristic.uuid.toString()
+            val name = UuidNameResolver.characteristicName(characteristic.uuid)
+                ?: characteristic.uuid.toString()
             repository.readCharacteristic(address, characteristic.ref).getOrNull()?.let { bytes ->
                 name to formatDisValue(characteristic.uuid, bytes)
             }

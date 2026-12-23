@@ -59,7 +59,10 @@ private fun rememberShimmerBrush(): Brush {
     val offset by transition.animateFloat(
         initialValue = -SHIMMER_BAND_WIDTH,
         targetValue = SHIMMER_BAND_WIDTH * 2,
-        animationSpec = infiniteRepeatable(tween(SHIMMER_DURATION_MILLIS, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(
+            tween(SHIMMER_DURATION_MILLIS, easing = LinearEasing),
+            RepeatMode.Restart
+        ),
         label = "offset",
     )
     return Brush.linearGradient(

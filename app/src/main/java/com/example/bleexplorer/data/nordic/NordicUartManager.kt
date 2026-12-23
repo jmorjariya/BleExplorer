@@ -12,7 +12,6 @@ import com.example.bleexplorer.domain.repository.BleRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,7 +83,10 @@ class NordicUartManager @Inject constructor(
      * @param channel the open channel.
      * @return a hot flow of received payloads in arrival order.
      */
-    fun incoming(address: String, channel: SerialChannel): Flow<com.example.bleexplorer.data.model.CharacteristicValue> =
+    fun incoming(
+        address: String,
+        channel: SerialChannel
+    ): Flow<com.example.bleexplorer.data.model.CharacteristicValue> =
         repository.notifications(address).filter { it.ref == channel.notify }
 
     /**
@@ -96,19 +98,26 @@ class NordicUartManager @Inject constructor(
      * @param packetMode split or single write.
      * @return the number of packets written, or the first failure (later packets are not sent).
      */
-    suspend fun send(address: String, channel: SerialChannel, data: ByteArray, packetMode: PacketMode): Result<Int> {
+    suspend fun send(
+        address: String,
+        channel: SerialChannel,
+        data: ByteArray,
+        packetMode: PacketMode
+    ): Result<Int> {
         if (data.isEmpty()) return Result.failure(BleException.InvalidPayload("Nothing to send"))
         val mtu = repository.connection(address).first().mtu
         val packetSize = PayloadLimits.packetPayload(mtu)
         val packets = when (packetMode) {
             PacketMode.SPLIT_BY_MTU -> PayloadLimits.chunk(data, packetSize)
             PacketMode.SINGLE_WRITE -> {
-                PayloadLimits.validate(data.size, mtu, channel.writeType).getOrElse { return Result.failure(it) }
+                PayloadLimits.validate(data.size, mtu, channel.writeType)
+                    .getOrElse { return Result.failure(it) }
                 listOf(data)
             }
         }
         packets.forEach { packet ->
-            repository.writeCharacteristic(address, channel.write, packet, channel.writeType).getOrElse { return Result.failure(it) }
+            repository.writeCharacteristic(address, channel.write, packet, channel.writeType)
+                .getOrElse { return Result.failure(it) }
         }
         return Result.success(packets.size)
     }
@@ -125,11 +134,14 @@ class NordicUartManager @Inject constructor(
          * @return a ready-to-open channel, or `null` when NUS is not (correctly) implemented.
          */
         fun findEndpoints(services: List<BleService>): SerialChannel? {
-            val nus = services.firstOrNull { it.uuid == NordicUuidRegistry.NUS_SERVICE } ?: return null
-            val rx = nus.characteristics.firstOrNull { it.uuid == NordicUuidRegistry.NUS_RX_CHARACTERISTIC && it.supportedWriteTypes.isNotEmpty() }
-                ?: return null
-            val tx = nus.characteristics.firstOrNull { it.uuid == NordicUuidRegistry.NUS_TX_CHARACTERISTIC && (it.canNotify || it.canIndicate) }
-                ?: return null
+            val nus =
+                services.firstOrNull { it.uuid == NordicUuidRegistry.NUS_SERVICE } ?: return null
+            val rx =
+                nus.characteristics.firstOrNull { it.uuid == NordicUuidRegistry.NUS_RX_CHARACTERISTIC && it.supportedWriteTypes.isNotEmpty() }
+                    ?: return null
+            val tx =
+                nus.characteristics.firstOrNull { it.uuid == NordicUuidRegistry.NUS_TX_CHARACTERISTIC && (it.canNotify || it.canIndicate) }
+                    ?: return null
             return channelFor(rx, tx, isNordicUart = true)
         }
 
@@ -141,7 +153,11 @@ class NordicUartManager @Inject constructor(
          * @param isNordicUart whether this pair is the standard NUS.
          * @return the channel, or `null` if the properties do not allow it.
          */
-        fun channelFor(write: BleCharacteristic, notify: BleCharacteristic, isNordicUart: Boolean = false): SerialChannel? {
+        fun channelFor(
+            write: BleCharacteristic,
+            notify: BleCharacteristic,
+            isNordicUart: Boolean = false
+        ): SerialChannel? {
             val writeType = when {
                 write.canWriteWithoutResponse -> WriteType.WITHOUT_RESPONSE
                 write.canWrite -> WriteType.WITH_RESPONSE

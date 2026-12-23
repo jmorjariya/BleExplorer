@@ -53,7 +53,8 @@ object BleConstants {
      * @param value the 32-bit value.
      * @return the full UUID.
      */
-    fun uuid32(value: Long): UUID = UUID.fromString("%08X$BASE_UUID_SUFFIX".format(value and 0xFFFFFFFFL))
+    fun uuid32(value: Long): UUID =
+        UUID.fromString("%08X$BASE_UUID_SUFFIX".format(value and 0xFFFFFFFFL))
 
     /**
      * Returns the 16-bit short form if [uuid] is based on the Bluetooth Base UUID.
@@ -63,7 +64,8 @@ object BleConstants {
      */
     fun shortForm(uuid: UUID): Int? {
         val text = uuid.toString().uppercase()
-        return if (text.endsWith(BASE_UUID_SUFFIX) && text.startsWith("0000")) text.substring(4, 8).toInt(16) else null
+        return if (text.endsWith(BASE_UUID_SUFFIX) && text.startsWith("0000")) text.substring(4, 8)
+            .toInt(16) else null
     }
 
     /**
@@ -72,5 +74,6 @@ object BleConstants {
      * @param uuid the UUID.
      * @return display text.
      */
-    fun format(uuid: UUID): String = shortForm(uuid)?.let { "0x%04X".format(it) } ?: uuid.toString().uppercase()
+    fun format(uuid: UUID): String =
+        shortForm(uuid)?.let { "0x%04X".format(it) } ?: uuid.toString().uppercase()
 }

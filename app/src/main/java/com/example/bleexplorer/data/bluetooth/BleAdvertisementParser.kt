@@ -69,14 +69,19 @@ class BleAdvertisementParser @Inject constructor() {
             AD_TX_POWER -> if (data.isNotEmpty()) fields.txPower = data[0].toInt()
             AD_APPEARANCE -> if (data.size >= 2) fields.appearance = data.uint16LE(0)
             AD_SERVICE_DATA_16 -> if (data.size >= 2) {
-                fields.serviceData[BleConstants.uuid16(data.uint16LE(0))] = data.copyOfRange(2, data.size)
+                fields.serviceData[BleConstants.uuid16(data.uint16LE(0))] =
+                    data.copyOfRange(2, data.size)
             }
+
             AD_SERVICE_DATA_32 -> if (data.size >= 4) {
-                fields.serviceData[BleConstants.uuid32(readUInt32LE(data, 0))] = data.copyOfRange(4, data.size)
+                fields.serviceData[BleConstants.uuid32(readUInt32LE(data, 0))] =
+                    data.copyOfRange(4, data.size)
             }
+
             AD_SERVICE_DATA_128 -> if (data.size >= 16) {
                 fields.serviceData[readUuid128(data, 0)] = data.copyOfRange(16, data.size)
             }
+
             AD_MANUFACTURER -> if (data.size >= 2) {
                 fields.manufacturer[data.uint16LE(0)] = data.copyOfRange(2, data.size)
             }
@@ -180,13 +185,16 @@ class BleAdvertisementParser @Inject constructor() {
             return when {
                 apple != null && apple.size >= 23 && apple[0] == 0x02.toByte() && apple[1] == 0x15.toByte() ->
                     AdvertisedDeviceType.IBEACON
+
                 EDDYSTONE_UUID in serviceData || EDDYSTONE_UUID in uuids -> AdvertisedDeviceType.EDDYSTONE
                 NordicUuidRegistry.NUS_SERVICE in uuids -> AdvertisedDeviceType.NORDIC_UART
                 NordicUuidRegistry.SECURE_DFU_SERVICE in uuids || NordicUuidRegistry.LEGACY_DFU_SERVICE in uuids ->
                     AdvertisedDeviceType.NORDIC_DFU
+
                 NordicUuidRegistry.NORDIC_COMPANY_ID in manufacturer ||
-                    NordicUuidRegistry.LBS_SERVICE in uuids ||
-                    NordicUuidRegistry.THINGY_CONFIGURATION_SERVICE in uuids -> AdvertisedDeviceType.NORDIC
+                        NordicUuidRegistry.LBS_SERVICE in uuids ||
+                        NordicUuidRegistry.THINGY_CONFIGURATION_SERVICE in uuids -> AdvertisedDeviceType.NORDIC
+
                 HEART_RATE_UUID in uuids -> AdvertisedDeviceType.HEART_RATE
                 FAST_PAIR_UUID in serviceData || FAST_PAIR_UUID in uuids -> AdvertisedDeviceType.GOOGLE_FAST_PAIR
                 apple != null -> AdvertisedDeviceType.APPLE

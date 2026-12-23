@@ -47,13 +47,14 @@ class BleAdvertisement(
 
     /** Content-based equality; `ByteArray` map values are compared by content. */
     override fun equals(other: Any?): Boolean = other is BleAdvertisement &&
-        flags == other.flags && localName == other.localName && serviceUuids == other.serviceUuids &&
-        txPowerLevel == other.txPowerLevel && appearance == other.appearance &&
-        deviceType == other.deviceType && nordicEvidence == other.nordicEvidence &&
-        serviceData.contentEquals(other.serviceData) && manufacturerData.contentEquals(other.manufacturerData)
+            flags == other.flags && localName == other.localName && serviceUuids == other.serviceUuids &&
+            txPowerLevel == other.txPowerLevel && appearance == other.appearance &&
+            deviceType == other.deviceType && nordicEvidence == other.nordicEvidence &&
+            serviceData.contentEquals(other.serviceData) && manufacturerData.contentEquals(other.manufacturerData)
 
     /** Hash consistent with [equals]; byte payloads are excluded for speed. */
-    override fun hashCode(): Int = listOf(flags, localName, serviceUuids, txPowerLevel, appearance, deviceType).hashCode()
+    override fun hashCode(): Int =
+        listOf(flags, localName, serviceUuids, txPowerLevel, appearance, deviceType).hashCode()
 
     /** Compares two maps of byte arrays by content. */
     private fun <K> Map<K, ByteArray>.contentEquals(other: Map<K, ByteArray>): Boolean =

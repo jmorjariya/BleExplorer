@@ -72,7 +72,6 @@ import com.example.bleexplorer.data.model.BleConnectionState
 import com.example.bleexplorer.data.model.BleService
 import com.example.bleexplorer.data.model.CharacteristicRef
 import com.example.bleexplorer.data.model.NotificationMode
-import com.example.bleexplorer.data.model.WriteType
 import com.example.bleexplorer.data.nordic.UuidNameResolver
 import com.example.bleexplorer.ui.components.ConnectionStatusIndicator
 import com.example.bleexplorer.ui.components.EmptyState
@@ -95,7 +94,8 @@ data class GattActions(
 )
 
 /** Formatter for notification timestamps (local time with milliseconds). */
-val TimestampFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
+val TimestampFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
 
 /**
  * Builds [GattActions] bound to a [GattExplorerViewModel].
@@ -104,15 +104,16 @@ val TimestampFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:s
  * @param onRequestWrite opens the write dialog for a characteristic.
  * @return the actions.
  */
-fun gattActionsFor(viewModel: GattExplorerViewModel, onRequestWrite: (BleCharacteristic) -> Unit) = GattActions(
-    onToggleService = viewModel::onToggleService,
-    onRead = viewModel::onRead,
-    onRequestWrite = onRequestWrite,
-    onSetNotification = viewModel::onSetNotification,
-    onFormatChange = viewModel::onFormatChange,
-    onReadDescriptor = viewModel::onReadDescriptor,
-    onClearHistory = viewModel::onClearHistory,
-)
+fun gattActionsFor(viewModel: GattExplorerViewModel, onRequestWrite: (BleCharacteristic) -> Unit) =
+    GattActions(
+        onToggleService = viewModel::onToggleService,
+        onRead = viewModel::onRead,
+        onRequestWrite = onRequestWrite,
+        onSetNotification = viewModel::onSetNotification,
+        onFormatChange = viewModel::onFormatChange,
+        onReadDescriptor = viewModel::onReadDescriptor,
+        onClearHistory = viewModel::onClearHistory,
+    )
 
 /**
  * Full-screen GATT explorer for one device.
@@ -123,7 +124,10 @@ fun gattActionsFor(viewModel: GattExplorerViewModel, onRequestWrite: (BleCharact
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GattExplorerScreen(address: String, onBack: () -> Unit) {
-    val viewModel = hiltViewModel<GattExplorerViewModel, GattExplorerViewModel.Factory>(key = "gatt-$address") { it.create(address) }
+    val viewModel =
+        hiltViewModel<GattExplorerViewModel, GattExplorerViewModel.Factory>(key = "gatt-$address") {
+            it.create(address)
+        }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var writeTarget by remember { mutableStateOf<BleCharacteristic?>(null) }
@@ -134,9 +138,19 @@ fun GattExplorerScreen(address: String, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("GATT Explorer") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            "Back"
+                        )
+                    }
+                },
                 actions = {
-                    IconButton(onClick = viewModel::onRefreshServices, enabled = state.connectionState == BleConnectionState.READY) {
+                    IconButton(
+                        onClick = viewModel::onRefreshServices,
+                        enabled = state.connectionState == BleConnectionState.READY
+                    ) {
                         Icon(Icons.Filled.Refresh, "Rediscover services")
                     }
                 },
@@ -194,20 +208,40 @@ fun GattExplorerContent(state: GattUiState, actions: GattActions, modifier: Modi
 fun LazyListScope.gattServiceItems(state: GattUiState, actions: GattActions) {
     when {
         state.connectionState == BleConnectionState.DISCOVERING_SERVICES ||
-            state.connectionState == BleConnectionState.CONNECTING ||
-            state.connectionState == BleConnectionState.CONNECTED -> item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator(state.connectionState.label) }
-        }
-        state.connectionState != BleConnectionState.READY -> item {
+                state.connectionState == BleConnectionState.CONNECTING ||
+                state.connectionState == BleConnectionState.CONNECTED -> item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                EmptyState(Icons.Filled.SearchOff, "Not connected", "Connect to the device to explore its GATT services.")
+                LoadingIndicator(
+                    state.connectionState.label
+                )
             }
         }
-        state.services.isEmpty() -> item {
-            EmptyState(Icons.Filled.SearchOff, "No services", "The device reported an empty GATT database.")
+
+        state.connectionState != BleConnectionState.READY -> item {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    Icons.Filled.SearchOff,
+                    "Not connected",
+                    "Connect to the device to explore its GATT services."
+                )
+            }
         }
+
+        state.services.isEmpty() -> item {
+            EmptyState(
+                Icons.Filled.SearchOff,
+                "No services",
+                "The device reported an empty GATT database."
+            )
+        }
+
         else -> items(state.services, key = { "svc-" + it.key() }) { service ->
-            ServiceCard(service, expanded = service.key() in state.expandedServices, state = state, actions = actions)
+            ServiceCard(
+                service,
+                expanded = service.key() in state.expandedServices,
+                state = state,
+                actions = actions
+            )
         }
     }
 }
@@ -221,7 +255,12 @@ fun LazyListScope.gattServiceItems(state: GattUiState, actions: GattActions) {
  * @param actions user actions.
  */
 @Composable
-private fun ServiceCard(service: BleService, expanded: Boolean, state: GattUiState, actions: GattActions) {
+private fun ServiceCard(
+    service: BleService,
+    expanded: Boolean,
+    state: GattUiState,
+    actions: GattActions
+) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
     ElevatedCard(
         Modifier
@@ -231,24 +270,45 @@ private fun ServiceCard(service: BleService, expanded: Boolean, state: GattUiSta
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand") { actions.onToggleService(service.key()) }
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse" else "Expand"
+                ) { actions.onToggleService(service.key()) }
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .padding(16.dp)
                 .testTag("service-${service.uuid}"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(UuidNameResolver.serviceName(service.uuid) ?: "Custom service", style = MaterialTheme.typography.titleMedium)
-                Text(BleConstants.format(service.uuid), style = MonoTextStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    UuidNameResolver.serviceName(service.uuid) ?: "Custom service",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    BleConstants.format(service.uuid),
+                    style = MonoTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text(
                     "${if (service.isPrimary) "Primary" else "Secondary"} service · ${service.characteristics.size} characteristics",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(rotation))
+            Icon(
+                Icons.Filled.ExpandMore,
+                contentDescription = null,
+                modifier = Modifier.rotate(rotation)
+            )
         }
-        AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AnimatedVisibility(
+            expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 service.characteristics.forEach { CharacteristicCard(it, state, actions) }
             }
         }
@@ -265,7 +325,11 @@ private fun ServiceCard(service: BleService, expanded: Boolean, state: GattUiSta
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun CharacteristicCard(characteristic: BleCharacteristic, state: GattUiState, actions: GattActions) {
+private fun CharacteristicCard(
+    characteristic: BleCharacteristic,
+    state: GattUiState,
+    actions: GattActions
+) {
     val ref = characteristic.ref
     val busy = ref in state.busy
     val subscription = state.subscriptions[ref] ?: NotificationMode.DISABLED
@@ -277,29 +341,58 @@ private fun CharacteristicCard(characteristic: BleCharacteristic, state: GattUiS
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(UuidNameResolver.characteristicName(characteristic.uuid) ?: "Custom characteristic", style = MaterialTheme.typography.titleSmall)
-            Text(BleConstants.format(characteristic.uuid), style = MonoTextStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                UuidNameResolver.characteristicName(characteristic.uuid) ?: "Custom characteristic",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                BleConstants.format(characteristic.uuid),
+                style = MonoTextStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 characteristic.properties.forEach { PropertyBadge(it.label) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 // Only operations the characteristic actually supports are offered.
-                if (characteristic.canRead) FilledTonalButton(onClick = { actions.onRead(ref) }, enabled = !busy) { Text("Read") }
+                if (characteristic.canRead) FilledTonalButton(
+                    onClick = { actions.onRead(ref) },
+                    enabled = !busy
+                ) { Text("Read") }
                 if (characteristic.supportedWriteTypes.isNotEmpty()) {
-                    FilledTonalButton(onClick = { actions.onRequestWrite(characteristic) }, enabled = !busy) { Text("Write") }
+                    FilledTonalButton(
+                        onClick = { actions.onRequestWrite(characteristic) },
+                        enabled = !busy
+                    ) { Text("Write") }
                 }
                 if (characteristic.canNotify) {
                     val on = subscription == NotificationMode.NOTIFY
                     OutlinedButton(
-                        onClick = { actions.onSetNotification(ref, if (on) NotificationMode.DISABLED else NotificationMode.NOTIFY) },
+                        onClick = {
+                            actions.onSetNotification(
+                                ref,
+                                if (on) NotificationMode.DISABLED else NotificationMode.NOTIFY
+                            )
+                        },
                         enabled = !busy && subscription != NotificationMode.INDICATE,
                     ) { Text(if (on) "Disable notifications" else "Enable notifications") }
                 }
                 if (characteristic.canIndicate) {
                     val on = subscription == NotificationMode.INDICATE
                     OutlinedButton(
-                        onClick = { actions.onSetNotification(ref, if (on) NotificationMode.DISABLED else NotificationMode.INDICATE) },
+                        onClick = {
+                            actions.onSetNotification(
+                                ref,
+                                if (on) NotificationMode.DISABLED else NotificationMode.INDICATE
+                            )
+                        },
                         enabled = !busy && subscription != NotificationMode.NOTIFY,
                     ) { Text(if (on) "Disable indications" else "Enable indications") }
                 }
@@ -310,29 +403,57 @@ private fun CharacteristicCard(characteristic: BleCharacteristic, state: GattUiS
                 FormatSelector(format) { actions.onFormatChange(ref, it) }
             }
             latest?.let { value ->
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
-                    Column(Modifier.padding(8.dp).fillMaxWidth()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Column(
+                        Modifier
+                            .padding(8.dp)
+                            .fillMaxWidth()
+                    ) {
                         Text(
-                            "${value.source.name.lowercase().replaceFirstChar { it.uppercase() }} · ${TimestampFormatter.format(value.timestamp)} · ${value.value.size} bytes",
+                            "${
+                                value.source.name.lowercase().replaceFirstChar { it.uppercase() }
+                            } · ${TimestampFormatter.format(value.timestamp)} · ${value.value.size} bytes",
                             style = MaterialTheme.typography.labelSmall,
                         )
                         val text = PayloadCodec.decode(value.value, format)
                         if (LocalReducedMotion.current) {
-                            Text(text, style = MonoTextStyle, modifier = Modifier.testTag("value-${characteristic.uuid}"))
+                            Text(
+                                text,
+                                style = MonoTextStyle,
+                                modifier = Modifier.testTag("value-${characteristic.uuid}")
+                            )
                         } else {
-                            Crossfade(targetState = text, label = "value") { Text(it, style = MonoTextStyle, modifier = Modifier.testTag("value-${characteristic.uuid}")) }
+                            Crossfade(targetState = text, label = "value") {
+                                Text(
+                                    it,
+                                    style = MonoTextStyle,
+                                    modifier = Modifier.testTag("value-${characteristic.uuid}")
+                                )
+                            }
                         }
                     }
                 }
             }
             if (history.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent updates", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        "Recent updates",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
                     TextButton(onClick = { actions.onClearHistory(ref) }) { Text("Clear") }
                 }
                 history.take(5).forEach { value ->
                     Text(
-                        "${TimestampFormatter.format(value.timestamp)}  ${PayloadCodec.decode(value.value, format)}",
+                        "${TimestampFormatter.format(value.timestamp)}  ${
+                            PayloadCodec.decode(
+                                value.value,
+                                format
+                            )
+                        }",
                         style = MonoTextStyle,
                         maxLines = 2,
                     )
@@ -343,13 +464,23 @@ private fun CharacteristicCard(characteristic: BleCharacteristic, state: GattUiS
                 characteristic.descriptors.forEach { descriptor ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(UuidNameResolver.descriptorName(descriptor.uuid) ?: "Descriptor", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                UuidNameResolver.descriptorName(descriptor.uuid) ?: "Descriptor",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                             Text(BleConstants.format(descriptor.uuid), style = MonoTextStyle)
                             state.descriptorValues[ref to descriptor.uuid]?.let {
-                                Text(PayloadCodec.decode(it, format), style = MonoTextStyle, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    PayloadCodec.decode(it, format),
+                                    style = MonoTextStyle,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
-                        TextButton(onClick = { actions.onReadDescriptor(ref, descriptor.uuid) }, enabled = !busy) { Text("Read") }
+                        TextButton(
+                            onClick = { actions.onReadDescriptor(ref, descriptor.uuid) },
+                            enabled = !busy
+                        ) { Text("Read") }
                     }
                 }
             }
@@ -364,7 +495,10 @@ private fun CharacteristicCard(characteristic: BleCharacteristic, state: GattUiS
  */
 @Composable
 fun PropertyBadge(label: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.small
+    ) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,

@@ -44,7 +44,12 @@ fun EmptyState(
 ) {
     val reduced = LocalReducedMotion.current
     val transition = rememberInfiniteTransition(label = "emptyFloat")
-    val offset = transition.animateFloat(-6f, 6f, infiniteRepeatable(tween(1_800), RepeatMode.Reverse), label = "offset")
+    val offset = transition.animateFloat(
+        -6f,
+        6f,
+        infiniteRepeatable(tween(1_800), RepeatMode.Reverse),
+        label = "offset"
+    )
     Column(
         modifier = modifier
             .widthIn(max = 420.dp)

@@ -61,13 +61,28 @@ fun WriteCharacteristicDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Write to ${UuidNameResolver.characteristicName(characteristic.uuid) ?: BleConstants.format(characteristic.uuid)}") },
+        title = {
+            Text(
+                "Write to ${
+                    UuidNameResolver.characteristicName(characteristic.uuid) ?: BleConstants.format(
+                        characteristic.uuid
+                    )
+                }"
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FormatSelector(format) { format = it }
-                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.Row(
+                    horizontalArrangement = Arrangement.spacedBy(
+                        8.dp
+                    )
+                ) {
                     characteristic.supportedWriteTypes.forEach { type ->
-                        FilterChip(selected = writeType == type, onClick = { writeType = type }, label = { Text(type.label) })
+                        FilterChip(
+                            selected = writeType == type,
+                            onClick = { writeType = type },
+                            label = { Text(type.label) })
                     }
                 }
                 OutlinedTextField(
@@ -76,7 +91,12 @@ fun WriteCharacteristicDialog(
                     label = { Text(if (format == DataFormat.HEX) "Hex bytes, e.g. 01 A0 FF" else "Text") },
                     textStyle = MonoTextStyle,
                     isError = error != null,
-                    supportingText = { Text(error ?: "$size / $max bytes", color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    supportingText = {
+                        Text(
+                            error ?: "$size / $max bytes",
+                            color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("writeInput"),
@@ -84,7 +104,10 @@ fun WriteCharacteristicDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onWrite(input, format, writeType) }, enabled = encoded?.isSuccess == true && error == null) { Text("Write") }
+            TextButton(
+                onClick = { onWrite(input, format, writeType) },
+                enabled = encoded?.isSuccess == true && error == null
+            ) { Text("Write") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

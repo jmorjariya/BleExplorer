@@ -83,10 +83,12 @@ class NordicDfuManager @Inject constructor(
         override fun onDeviceConnecting(deviceAddress: String) = stage(deviceAddress, "Connecting…")
 
         /** Initialising the DFU process. */
-        override fun onDfuProcessStarting(deviceAddress: String) = stage(deviceAddress, "Starting DFU…")
+        override fun onDfuProcessStarting(deviceAddress: String) =
+            stage(deviceAddress, "Starting DFU…")
 
         /** Switching the application into bootloader mode (buttonless DFU). */
-        override fun onEnablingDfuMode(deviceAddress: String) = stage(deviceAddress, "Enabling DFU mode…")
+        override fun onEnablingDfuMode(deviceAddress: String) =
+            stage(deviceAddress, "Enabling DFU mode…")
 
         /** Upload progress update. */
         override fun onProgressChanged(
@@ -97,11 +99,19 @@ class NordicDfuManager @Inject constructor(
             currentPart: Int,
             partsTotal: Int,
         ) {
-            _state.value = DfuState.Running(deviceAddress, "Uploading", percent, speed, currentPart, partsTotal)
+            _state.value = DfuState.Running(
+                deviceAddress,
+                "Uploading",
+                percent,
+                speed,
+                currentPart,
+                partsTotal
+            )
         }
 
         /** Bootloader is validating the received image. */
-        override fun onFirmwareValidating(deviceAddress: String) = stage(deviceAddress, "Validating firmware…")
+        override fun onFirmwareValidating(deviceAddress: String) =
+            stage(deviceAddress, "Validating firmware…")
 
         /** Upload finished and the device rebooted into the new firmware. */
         override fun onDfuCompleted(deviceAddress: String) {

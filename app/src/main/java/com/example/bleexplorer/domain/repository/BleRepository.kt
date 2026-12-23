@@ -113,13 +113,26 @@ interface BleRepository {
     suspend fun readCharacteristic(address: String, ref: CharacteristicRef): Result<ByteArray>
 
     /** Writes a characteristic without truncating. */
-    suspend fun writeCharacteristic(address: String, ref: CharacteristicRef, data: ByteArray, writeType: WriteType): Result<Unit>
+    suspend fun writeCharacteristic(
+        address: String,
+        ref: CharacteristicRef,
+        data: ByteArray,
+        writeType: WriteType
+    ): Result<Unit>
 
     /** Reads a descriptor. */
-    suspend fun readDescriptor(address: String, ref: CharacteristicRef, descriptorUuid: UUID): Result<ByteArray>
+    suspend fun readDescriptor(
+        address: String,
+        ref: CharacteristicRef,
+        descriptorUuid: UUID
+    ): Result<ByteArray>
 
     /** Configures notifications/indications through the CCCD. */
-    suspend fun setNotificationMode(address: String, ref: CharacteristicRef, mode: NotificationMode): Result<Unit>
+    suspend fun setNotificationMode(
+        address: String,
+        ref: CharacteristicRef,
+        mode: NotificationMode
+    ): Result<Unit>
 
     /** Incoming notification/indication values for a device. */
     fun notifications(address: String): Flow<CharacteristicValue>
@@ -141,7 +154,10 @@ interface BleRepository {
     suspend fun requestMtu(address: String, mtu: Int): Result<Int>
 
     /** Requests a connection priority. */
-    suspend fun requestConnectionPriority(address: String, priority: ConnectionPriority): Result<Unit>
+    suspend fun requestConnectionPriority(
+        address: String,
+        priority: ConnectionPriority
+    ): Result<Unit>
 
     /** Starts the Android pairing flow. */
     fun createBond(address: String): Result<Unit>

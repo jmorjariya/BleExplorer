@@ -23,7 +23,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.runtime.remember
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,17 +61,30 @@ fun SettingsScreen() {
     var showLogs by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) {
-            val text = viewModel.exportLogs()
-            scope.launch(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } } }
+    val export =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri != null) {
+                val text = viewModel.exportLogs()
+                scope.launch(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(
+                            uri
+                        )?.use { it.write(text.toByteArray()) }
+                    }
+                }
+            }
         }
-    }
     val update = viewModel::update
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize(), contentAlignment = Alignment.TopCenter
+        ) {
             LazyColumn(
-                Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -80,11 +93,22 @@ fun SettingsScreen() {
                 item { ConnectionSection(settings, update) }
                 item {
                     Section("Diagnostics") {
-                        Text("${logs.size} log entries", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "${logs.size} log entries",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { showLogs = !showLogs }) { Text(if (showLogs) "Hide log" else "Show log") }
-                            TextButton(onClick = { export.launch("ble-explorer-log.txt") }, enabled = logs.isNotEmpty()) { Text("Export") }
-                            TextButton(onClick = viewModel::clearLogs, enabled = logs.isNotEmpty()) { Text("Clear") }
+                            TextButton(onClick = {
+                                showLogs = !showLogs
+                            }) { Text(if (showLogs) "Hide log" else "Show log") }
+                            TextButton(
+                                onClick = { export.launch("ble-explorer-log.txt") },
+                                enabled = logs.isNotEmpty()
+                            ) { Text("Export") }
+                            TextButton(
+                                onClick = viewModel::clearLogs,
+                                enabled = logs.isNotEmpty()
+                            ) { Text("Clear") }
                         }
                     }
                 }
@@ -109,7 +133,10 @@ fun SettingsScreen() {
 /** Theme, dynamic colour and motion settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppearanceSection(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
+private fun AppearanceSection(
+    settings: AppSettings,
+    update: ((AppSettings) -> AppSettings) -> Unit
+) {
     Section("Appearance") {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ThemeMode.entries.forEachIndexed { index, mode ->
@@ -121,9 +148,17 @@ private fun AppearanceSection(settings: AppSettings, update: ((AppSettings) -> A
             }
         }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            SwitchRow("Dynamic colour", "Use colours from your wallpaper", settings.dynamicColor) { v -> update { it.copy(dynamicColor = v) } }
+            SwitchRow(
+                "Dynamic colour",
+                "Use colours from your wallpaper",
+                settings.dynamicColor
+            ) { v -> update { it.copy(dynamicColor = v) } }
         }
-        SwitchRow("Reduce motion", "Disable decorative animations", settings.reduceMotion) { v -> update { it.copy(reduceMotion = v) } }
+        SwitchRow(
+            "Reduce motion",
+            "Disable decorative animations",
+            settings.reduceMotion
+        ) { v -> update { it.copy(reduceMotion = v) } }
     }
 }
 
@@ -133,7 +168,11 @@ private fun AppearanceSection(settings: AppSettings, update: ((AppSettings) -> A
 private fun ScanSection(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
     Section("Scanning") {
         val timeout = settings.scanTimeoutSeconds
-        SettingSlider(timeout.toFloat(), 0f..120f, { v -> (v / 5).roundToInt() * 5 }, { if (it == 0) "Scan timeout: none" else "Scan timeout: ${it}s" }) { v ->
+        SettingSlider(
+            timeout.toFloat(),
+            0f..120f,
+            { v -> (v / 5).roundToInt() * 5 },
+            { if (it == 0) "Scan timeout: none" else "Scan timeout: ${it}s" }) { v ->
             update { it.copy(scanTimeoutSeconds = v) }
         }
         Text("Scan mode", style = MaterialTheme.typography.labelLarge)
@@ -151,18 +190,37 @@ private fun ScanSection(settings: AppSettings, update: ((AppSettings) -> AppSett
 
 /** Connection timeout, reconnect, MTU and RSSI polling. */
 @Composable
-private fun ConnectionSection(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
+private fun ConnectionSection(
+    settings: AppSettings,
+    update: ((AppSettings) -> AppSettings) -> Unit
+) {
     Section("Connection") {
-        SettingSlider(settings.connectionTimeoutSeconds.toFloat(), 5f..60f, { it.roundToInt() }, { "Connection timeout: ${it}s" }) { v ->
+        SettingSlider(
+            settings.connectionTimeoutSeconds.toFloat(),
+            5f..60f,
+            { it.roundToInt() },
+            { "Connection timeout: ${it}s" }) { v ->
             update { it.copy(connectionTimeoutSeconds = v) }
         }
-        SwitchRow("Auto-reconnect", "Reconnect with back-off after unexpected disconnections", settings.autoReconnect) { v ->
+        SwitchRow(
+            "Auto-reconnect",
+            "Reconnect with back-off after unexpected disconnections",
+            settings.autoReconnect
+        ) { v ->
             update { it.copy(autoReconnect = v) }
         }
-        SwitchRow("Request maximum MTU", "Negotiate MTU 517 after connecting", settings.autoRequestMtu) { v ->
+        SwitchRow(
+            "Request maximum MTU",
+            "Negotiate MTU 517 after connecting",
+            settings.autoRequestMtu
+        ) { v ->
             update { it.copy(autoRequestMtu = v) }
         }
-        SettingSlider(settings.rssiPollingMillis.toFloat(), 250f..5_000f, { v -> ((v / 250).roundToInt() * 250).coerceAtLeast(250) }, { "Periodic RSSI interval: $it ms" }) { v ->
+        SettingSlider(
+            settings.rssiPollingMillis.toFloat(),
+            250f..5_000f,
+            { v -> ((v / 250).roundToInt() * 250).coerceAtLeast(250) },
+            { "Periodic RSSI interval: $it ms" }) { v ->
             update { it.copy(rssiPollingMillis = v.toLong()) }
         }
     }
@@ -221,7 +279,12 @@ private fun Section(title: String, content: @Composable () -> Unit) {
  * @param onChange called with the new value.
  */
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -231,7 +294,11 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     ) {
         Column(Modifier.weight(1f)) {
             Text(title)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Switch(checked = checked, onCheckedChange = null)
     }

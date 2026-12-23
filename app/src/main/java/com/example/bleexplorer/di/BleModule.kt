@@ -54,6 +54,7 @@ abstract class BleModule {
         fun provideGattClientFactory(
             @ApplicationContext context: Context,
             logger: DiagnosticLogger,
-        ): BleGattClientFactory = BleGattClientFactory { address -> AndroidBleGattClient(context, address, logger) }
+        ): BleGattClientFactory =
+            BleGattClientFactory { address -> AndroidBleGattClient(context, address, logger) }
     }
 }

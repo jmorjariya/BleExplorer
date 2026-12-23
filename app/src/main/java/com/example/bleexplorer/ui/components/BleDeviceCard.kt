@@ -85,7 +85,11 @@ fun BleDeviceCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(device.address, style = MonoTextStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        device.address,
+                        style = MonoTextStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 SignalStrengthIndicator(device.rssi)
             }
@@ -95,13 +99,21 @@ fun BleDeviceCard(
                 ConnectionStatusIndicator(connectionState, Modifier.weight(1f))
                 if (connectionState.isIdle) {
                     Button(onClick = onConnect, enabled = device.isConnectable) {
-                        Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Filled.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.size(8.dp))
                         Text(if (device.isConnectable) "Connect" else "Not connectable")
                     }
                 } else {
                     OutlinedButton(onClick = onDisconnect) {
-                        Icon(Icons.Filled.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Filled.LinkOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.size(8.dp))
                         Text("Disconnect")
                     }
@@ -129,7 +141,13 @@ private fun DeviceTags(device: BleDevice) {
             AssistChip(
                 onClick = {},
                 label = { Text("Nordic") },
-                leadingIcon = { Icon(Icons.Filled.Memory, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Memory,
+                        null,
+                        Modifier.size(AssistChipDefaults.IconSize)
+                    )
+                },
             )
         }
         if (bonded) AssistChip(onClick = {}, label = { Text("Bonded") })
@@ -145,7 +163,9 @@ private fun DeviceTags(device: BleDevice) {
 private fun AdvertisementSummary(device: BleDevice) {
     val adv = device.advertisement
     if (adv.serviceUuids.isNotEmpty()) {
-        val names = adv.serviceUuids.joinToString { UuidNameResolver.serviceName(it) ?: BleConstants.format(it) }
+        val names = adv.serviceUuids.joinToString {
+            UuidNameResolver.serviceName(it) ?: BleConstants.format(it)
+        }
         Text(
             "Services: $names",
             style = MaterialTheme.typography.bodySmall,

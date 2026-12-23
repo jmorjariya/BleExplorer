@@ -10,8 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -95,7 +95,10 @@ private fun RadarCanvas(color: Color, modifier: Modifier) {
         }
         rotate(sweep) {
             drawArc(
-                brush = Brush.sweepGradient(listOf(Color.Transparent, color.copy(alpha = 0.35f)), center = center),
+                brush = Brush.sweepGradient(
+                    listOf(Color.Transparent, color.copy(alpha = 0.35f)),
+                    center = center
+                ),
                 startAngle = 0f,
                 sweepAngle = 90f,
                 useCenter = true,

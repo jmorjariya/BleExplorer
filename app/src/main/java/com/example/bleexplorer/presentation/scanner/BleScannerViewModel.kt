@@ -80,7 +80,12 @@ class BleScannerViewModel @Inject constructor(
         ScannerUiState(
             availability = availability,
             scanStatus = scan,
-            devices = DeviceFilter.apply(devices, localState.filter, localState.sortBySignal, scan.isScanning),
+            devices = DeviceFilter.apply(
+                devices,
+                localState.filter,
+                localState.sortBySignal,
+                scan.isScanning
+            ),
             totalDevices = devices.size,
             connectionStates = connections,
             filter = localState.filter,
@@ -114,7 +119,8 @@ class BleScannerViewModel @Inject constructor(
      *
      * @param transform maps the current filters to new ones.
      */
-    fun onFilterChange(transform: (ScanFilterState) -> ScanFilterState) = local.update { it.copy(filter = transform(it.filter)) }
+    fun onFilterChange(transform: (ScanFilterState) -> ScanFilterState) =
+        local.update { it.copy(filter = transform(it.filter)) }
 
     /** Resets all filters. */
     fun onResetFilters() = local.update { it.copy(filter = ScanFilterState()) }
