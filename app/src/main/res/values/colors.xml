@@ -1,0 +1,10 @@
+<resources>
+    <!-- Shared by the app icon and the splash screen; same values as the palette in Color.kt. -->
+    <color name="brand_blue">#0B57D0</color>
+    <color name="brand_mint">#9CF1F0</color>
+
+    <!-- The app icon background runs from brand_blue to this teal. -->
+    <color name="icon_gradient_end">#00968F</color>
+
+    <color name="splash_background">#006A6A</color>
+</resources>

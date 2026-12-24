@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon. The system masks it to a centred circle two thirds of the canvas wide
+     (radius 36 here), so all artwork stays inside that circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Badge -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M34,54 A20,20 0 1 1 74,54 A20,20 0 1 1 34,54 Z" />
+    <!-- Bluetooth rune -->
+    <path
+        android:strokeColor="@color/brand_blue"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,48 L60,60 L54,66 L54,42 L60,48 L48,60" />
+    <!-- Inner signal arcs -->
+    <path
+        android:strokeColor="@color/brand_mint"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M76.1,38.5 A27,27 0 0 1 76.1,69.5 M31.9,38.5 A27,27 0 0 0 31.9,69.5" />
+    <!-- Outer signal arcs -->
+    <path
+        android:strokeColor="@color/brand_mint"
+        android:strokeAlpha="0.45"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M81.9,34.5 A34,34 0 0 1 81.9,73.5 M26.1,34.5 A34,34 0 0 0 26.1,73.5" />
+</vector>

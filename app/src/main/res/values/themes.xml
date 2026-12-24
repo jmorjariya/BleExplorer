@@ -7,8 +7,8 @@
 
     <!-- Splash theme shown while settings (theme mode) load, then replaced by Theme.BleExplorer. -->
     <style name="Theme.BleExplorer.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#0B57D0</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.BleExplorer</item>
     </style>
 </resources>
