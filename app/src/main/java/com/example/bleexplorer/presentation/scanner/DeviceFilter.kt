@@ -3,6 +3,10 @@ package com.example.bleexplorer.presentation.scanner
 import com.example.bleexplorer.core.constants.BleConstants
 import com.example.bleexplorer.data.model.BleDevice
 
+/** Ends of the RSSI scale in dBm. A range that reaches an end has no limit on that side. */
+internal const val WEAKEST_RSSI = -100
+internal const val STRONGEST_RSSI = 0
+
 /**
  * User-selected scan result filters. All active criteria must match (logical AND).
  *
@@ -20,8 +24,8 @@ data class ScanFilterState(
     val name: String = "",
     val address: String = "",
     val serviceUuid: String = "",
-    val minRssi: Int = -100,
-    val maxRssi: Int = 0,
+    val minRssi: Int = WEAKEST_RSSI,
+    val maxRssi: Int = STRONGEST_RSSI,
     val nordicOnly: Boolean = false,
     val hideUnnamed: Boolean = false,
 ) {
@@ -82,7 +86,8 @@ object DeviceFilter {
                 filter.serviceUuid.trim()
             )
         ) return false
-        if (device.rssi < filter.minRssi || device.rssi > filter.maxRssi) return false
+        if (filter.minRssi > WEAKEST_RSSI && device.rssi < filter.minRssi) return false
+        if (filter.maxRssi < STRONGEST_RSSI && device.rssi > filter.maxRssi) return false
         if (filter.nordicOnly && !device.advertisement.isNordic) return false
         if (filter.hideUnnamed && device.isUnnamed) return false
         return true

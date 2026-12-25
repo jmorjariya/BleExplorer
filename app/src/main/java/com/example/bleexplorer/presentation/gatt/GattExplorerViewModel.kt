@@ -2,6 +2,7 @@ package com.example.bleexplorer.presentation.gatt
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.bleexplorer.core.extensions.sizeInWords
 import com.example.bleexplorer.core.utils.DataFormat
 import com.example.bleexplorer.core.utils.PayloadCodec
 import com.example.bleexplorer.data.model.BleConnectionState
@@ -151,7 +152,7 @@ class GattExplorerViewModel @AssistedInject constructor(
      * @param ref the characteristic.
      */
     fun onRead(ref: CharacteristicRef) = runOp(ref) {
-        readCharacteristic(address, ref).onSuccess { message("Read ${it.size} bytes") }
+        readCharacteristic(address, ref).onSuccess { message("Read ${it.sizeInWords()}") }
     }
 
     /**
@@ -170,7 +171,7 @@ class GattExplorerViewModel @AssistedInject constructor(
                 input,
                 format,
                 writeType
-            ).onSuccess { message("Wrote ${it.size} bytes") }
+            ).onSuccess { message("Wrote ${it.sizeInWords()}") }
         }
 
     /**

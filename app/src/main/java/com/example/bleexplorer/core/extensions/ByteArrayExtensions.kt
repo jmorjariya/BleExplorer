@@ -9,6 +9,9 @@ package com.example.bleexplorer.core.extensions
 fun ByteArray.toHexString(separator: String = " "): String =
     joinToString(separator) { "%02X".format(it.toInt() and 0xFF) }
 
+/** Number of bytes in words, e.g. `"1 byte"` or `"20 bytes"`. */
+fun ByteArray.sizeInWords(): String = if (size == 1) "1 byte" else "$size bytes"
+
 /**
  * Renders bytes as printable 7-bit ASCII, replacing anything outside 0x20..0x7E with '.'.
  *

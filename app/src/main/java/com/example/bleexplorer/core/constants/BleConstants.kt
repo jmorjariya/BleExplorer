@@ -76,4 +76,20 @@ object BleConstants {
      */
     fun format(uuid: UUID): String =
         shortForm(uuid)?.let { "0x%04X".format(it) } ?: uuid.toString().uppercase()
+
+    /**
+     * Shortens UUIDs to as few leading groups as it takes to tell them apart. One is usually
+     * enough, but some manufacturers only vary the later ones.
+     *
+     * @param uuids the UUIDs that are shown together.
+     * @return display text of each UUID.
+     */
+    fun abbreviate(uuids: Collection<UUID>): Map<UUID, String> {
+        val groups = uuids.associateWith { format(it).split('-') }
+        return groups.mapValues { (uuid, own) ->
+            val others = (groups - uuid).values
+            val needed = (1..own.size).first { count -> others.none { it.take(count) == own.take(count) } }
+            own.take(needed).joinToString("-")
+        }
+    }
 }

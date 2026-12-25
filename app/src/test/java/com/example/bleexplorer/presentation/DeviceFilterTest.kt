@@ -62,6 +62,19 @@ class DeviceFilterTest {
         assertEquals(2, DeviceFilter.apply(devices, ScanFilterState(minRssi = -70), true, false).size)
     }
 
+    /** Verifies: a signal range that reaches the end of the scale has no limit on that side. */
+    @Test
+    fun `untouched range shows signals beyond the scale`() {
+        val far = device("AA:00:00:00:00:05", "Far", -104, 5)
+        val close = device("AA:00:00:00:00:06", "Close", 4, 6)
+
+        fun shown(filter: ScanFilterState) = DeviceFilter.apply(listOf(far, close), filter, sortBySignal = false, isScanning = false)
+
+        assertEquals(listOf(far, close), shown(ScanFilterState()))
+        assertEquals(listOf(far), shown(ScanFilterState(maxRssi = -50)))
+        assertEquals(listOf(close), shown(ScanFilterState(minRssi = -50)))
+    }
+
     /** Verifies: nordic filter uses advertisement evidence not name. */
     @Test
     fun `nordic filter uses advertisement evidence not name`() {

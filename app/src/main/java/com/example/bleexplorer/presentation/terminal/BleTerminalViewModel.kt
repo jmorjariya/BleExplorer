@@ -3,6 +3,7 @@ package com.example.bleexplorer.presentation.terminal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.bleexplorer.core.common.ApplicationScope
+import com.example.bleexplorer.core.constants.BleConstants
 import com.example.bleexplorer.core.utils.DataFormat
 import com.example.bleexplorer.core.utils.PayloadCodec
 import com.example.bleexplorer.data.local.DevicePreferences
@@ -13,6 +14,7 @@ import com.example.bleexplorer.data.model.BleConnectionState
 import com.example.bleexplorer.data.model.DeviceConnection
 import com.example.bleexplorer.data.nordic.NordicUartManager
 import com.example.bleexplorer.data.nordic.SerialChannel
+import com.example.bleexplorer.data.nordic.UuidNameResolver
 import com.example.bleexplorer.domain.repository.BleRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -235,12 +237,18 @@ class BleTerminalViewModel @AssistedInject constructor(
      * Encodes and sends [input] using the current format, line ending and packet mode.
      *
      * @param input text typed by the user.
+     * @return `false` if the input cannot be sent as it is, which has been explained to the user.
      */
-    fun send(input: String) {
-        val channel =
-            local.value.channel ?: return info("Select a channel first", MessageDirection.ERROR)
+    fun send(input: String): Boolean {
+        val channel = local.value.channel ?: run {
+            info("Select a channel first", MessageDirection.ERROR)
+            return false
+        }
         val format = local.value.format
-        val encoded = PayloadCodec.encode(input, format).getOrElse { return message(it.message) }
+        val encoded = PayloadCodec.encode(input, format).getOrElse {
+            message(it.message)
+            return false
+        }
         val payload =
             if (format == DataFormat.HEX) encoded else encoded + local.value.lineEnding.bytes
         viewModelScope.launch {
@@ -258,6 +266,7 @@ class BleTerminalViewModel @AssistedInject constructor(
                 }
                 .onFailure { info("Send failed: ${it.message}", MessageDirection.ERROR) }
         }
+        return true
     }
 
     /**
@@ -334,6 +343,10 @@ class BleTerminalViewModel @AssistedInject constructor(
             services.flatMap { s -> s.characteristics.filter { it.supportedWriteTypes.isNotEmpty() } }
         val notifiable =
             services.flatMap { s -> s.characteristics.filter { it.canNotify || it.canIndicate } }
+        val short = BleConstants.abbreviate((writable + notifiable).map { it.uuid })
+        fun label(c: BleCharacteristic) =
+            UuidNameResolver.characteristicName(c.uuid) ?: short.getValue(c.uuid)
+
         val generic = writable.flatMap { w ->
             notifiable.mapNotNull { n ->
                 NordicUartManager.channelFor(w, n)
@@ -343,11 +356,6 @@ class BleTerminalViewModel @AssistedInject constructor(
             .filter { option -> nus == null || option.channel.write != nus.channel.write || option.channel.notify != nus.channel.notify }
         return listOfNotNull(nus) + generic
     }
-
-    /** Short label for a characteristic. */
-    private fun label(c: BleCharacteristic): String =
-        com.example.bleexplorer.data.nordic.UuidNameResolver.characteristicName(c.uuid)
-            ?: com.example.bleexplorer.core.constants.BleConstants.format(c.uuid).take(8)
 
     /** Appends a status line. */
     private fun info(text: String, direction: MessageDirection = MessageDirection.INFO) {
