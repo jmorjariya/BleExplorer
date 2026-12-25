@@ -6,7 +6,6 @@ import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -153,7 +152,7 @@ fun BleExplorerTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme(context, dark, dynamicColor),
-            motionScheme = if (reduced) InstantMotionScheme else MotionScheme.expressive(),
+            motionScheme = if (reduced) InstantMotionScheme else FluidMotionScheme,
             shapes = BleShapes,
             typography = BleTypography,
             content = content,
