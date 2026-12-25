@@ -1,189 +1,222 @@
 package com.example.bleexplorer.presentation.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Switch
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.bleexplorer.core.common.LogEntry
 import com.example.bleexplorer.core.common.LogLevel
 import com.example.bleexplorer.data.bluetooth.ScanMode
 import com.example.bleexplorer.data.local.AppSettings
 import com.example.bleexplorer.data.local.ThemeMode
 import com.example.bleexplorer.presentation.gatt.TimestampFormatter
+import com.example.bleexplorer.ui.components.AppScaffold
+import com.example.bleexplorer.ui.components.ChoiceRow
+import com.example.bleexplorer.ui.components.SectionCard
+import com.example.bleexplorer.ui.components.SwitchRow
+import com.example.bleexplorer.ui.components.rememberLogExport
 import com.example.bleexplorer.ui.theme.MonoTextStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.example.bleexplorer.ui.theme.animatedItem
+import com.example.bleexplorer.ui.theme.tabularNumbers
 import kotlin.math.roundToInt
 
+/** Log entries shown on the settings screen; the export contains all of them. */
+private const val SHOWN_LOG_ENTRIES = 200
+
+/** User actions on the settings screen, grouped for the stateless content composable. */
+data class SettingsActions(
+    val onUpdate: ((AppSettings) -> AppSettings) -> Unit = {},
+    val onExportLogs: () -> Unit = {},
+    val onClearLogs: () -> Unit = {},
+)
+
 /** Settings screen: appearance, scanning, connection and diagnostics. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
     val viewModel = hiltViewModel<SettingsViewModel>()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val exportLog = rememberLogExport(viewModel::exportLogs) { snackbar.showSnackbar(it) }
+    val listState = rememberLazyListState()
+    AppScaffold(
+        title = { Text("Settings") },
+        scrollState = listState,
+        snackbar = snackbar,
+    ) { padding ->
+        SettingsContent(
+            settings = settings,
+            logs = logs,
+            actions = SettingsActions(
+                onUpdate = viewModel::update,
+                onExportLogs = { exportLog("ble-explorer-log.txt") },
+                onClearLogs = viewModel::clearLogs,
+            ),
+            modifier = Modifier.padding(padding),
+            listState = listState,
+        )
+    }
+}
+
+/**
+ * Stateless settings list, used by [SettingsScreen] and UI tests.
+ *
+ * @param settings current settings.
+ * @param logs diagnostic log, oldest first.
+ * @param actions user actions.
+ * @param modifier layout modifier.
+ * @param listState scroll state.
+ */
+@Composable
+fun SettingsContent(
+    settings: AppSettings,
+    logs: List<LogEntry>,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
     var showLogs by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val export =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-            if (uri != null) {
-                val text = viewModel.exportLogs()
-                scope.launch(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(
-                            uri
-                        )?.use { it.write(text.toByteArray()) }
-                    }
-                }
-            }
-        }
-    val update = viewModel::update
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
-        Box(
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
             Modifier
-                .padding(padding)
-                .fillMaxSize(), contentAlignment = Alignment.TopCenter
+                .widthIn(max = 720.dp)
+                .fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LazyColumn(
-                Modifier
-                    .widthIn(max = 720.dp)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { AppearanceSection(settings, update) }
-                item { ScanSection(settings, update) }
-                item { ConnectionSection(settings, update) }
-                item {
-                    Section("Diagnostics") {
-                        Text(
-                            "${logs.size} log entries",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                showLogs = !showLogs
-                            }) { Text(if (showLogs) "Hide log" else "Show log") }
-                            TextButton(
-                                onClick = { export.launch("ble-explorer-log.txt") },
-                                enabled = logs.isNotEmpty()
-                            ) { Text("Export") }
-                            TextButton(
-                                onClick = viewModel::clearLogs,
-                                enabled = logs.isNotEmpty()
-                            ) { Text("Clear") }
-                        }
-                    }
-                }
-                if (showLogs) {
-                    items(logs.asReversed().take(200), key = { it.id }) { entry ->
-                        Text(
-                            "${TimestampFormatter.format(entry.timestamp)} ${entry.level.name.first()} [${entry.tag}] ${entry.message}",
-                            style = MonoTextStyle,
-                            color = when (entry.level) {
-                                LogLevel.ERROR -> MaterialTheme.colorScheme.error
-                                LogLevel.WARN -> MaterialTheme.colorScheme.tertiary
-                                else -> MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                    }
+            item { AppearanceSection(settings, actions.onUpdate) }
+            item { ScanSection(settings, actions.onUpdate) }
+            item { ConnectionSection(settings, actions.onUpdate) }
+            item {
+                DiagnosticsSection(logs.size, showLogs, { showLogs = !showLogs }, actions)
+            }
+            if (showLogs) {
+                items(logs.asReversed().take(SHOWN_LOG_ENTRIES), key = { it.id }) { entry ->
+                    LogLine(entry, animatedItem())
                 }
             }
         }
     }
 }
 
+/**
+ * Log size with the show, export and clear buttons.
+ *
+ * @param entryCount number of log entries.
+ * @param shown whether the log is open.
+ * @param onToggle opens or closes the log.
+ * @param actions user actions.
+ */
+@Composable
+private fun DiagnosticsSection(
+    entryCount: Int,
+    shown: Boolean,
+    onToggle: () -> Unit,
+    actions: SettingsActions,
+) {
+    SectionCard("Diagnostics", Icons.Filled.BugReport) {
+        Text("$entryCount log entries", style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = onToggle) { Text(if (shown) "Hide log" else "Show log") }
+            TextButton(onClick = actions.onExportLogs, enabled = entryCount > 0) { Text("Export") }
+            TextButton(onClick = actions.onClearLogs, enabled = entryCount > 0) { Text("Clear") }
+        }
+    }
+}
+
+/**
+ * One diagnostic log entry.
+ *
+ * @param entry the entry.
+ * @param modifier layout modifier.
+ */
+@Composable
+private fun LogLine(entry: LogEntry, modifier: Modifier = Modifier) = Text(
+    "${TimestampFormatter.format(entry.timestamp)} ${entry.level.name.first()} [${entry.tag}] ${entry.message}",
+    modifier,
+    style = MonoTextStyle,
+    color = when (entry.level) {
+        LogLevel.ERROR -> MaterialTheme.colorScheme.error
+        LogLevel.WARN -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurface
+    },
+)
+
 /** Theme, dynamic colour and motion settings. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceSection(
     settings: AppSettings,
     update: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    Section("Appearance") {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = settings.themeMode == mode,
-                    onClick = { update { it.copy(themeMode = mode) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                ) { Text(mode.label) }
-            }
+    SectionCard("Appearance", Icons.Filled.Palette) {
+        ChoiceRow(ThemeMode.entries, settings.themeMode, { it.label }) { mode ->
+            update { it.copy(themeMode = mode) }
         }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SwitchRow(
                 "Dynamic colour",
-                "Use colours from your wallpaper",
-                settings.dynamicColor
-            ) { v -> update { it.copy(dynamicColor = v) } }
+                settings.dynamicColor,
+                onChange = { v -> update { it.copy(dynamicColor = v) } },
+                subtitle = "Use colours from your wallpaper instead of the app's own",
+            )
         }
         SwitchRow(
             "Reduce motion",
-            "Disable decorative animations",
-            settings.reduceMotion
-        ) { v -> update { it.copy(reduceMotion = v) } }
+            settings.reduceMotion,
+            onChange = { v -> update { it.copy(reduceMotion = v) } },
+            subtitle = "Switch off decorative animations",
+        )
     }
 }
 
 /** Scan duration and mode. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScanSection(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
-    Section("Scanning") {
-        val timeout = settings.scanTimeoutSeconds
+    SectionCard("Scanning", Icons.Filled.Radar) {
         SettingSlider(
-            timeout.toFloat(),
+            settings.scanTimeoutSeconds.toFloat(),
             0f..120f,
             { v -> (v / 5).roundToInt() * 5 },
             { if (it == 0) "Scan timeout: none" else "Scan timeout: ${it}s" }) { v ->
             update { it.copy(scanTimeoutSeconds = v) }
         }
         Text("Scan mode", style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ScanMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = settings.scanMode == mode,
-                    onClick = { update { it.copy(scanMode = mode) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, ScanMode.entries.size),
-                ) { Text(mode.label) }
-            }
+        ChoiceRow(ScanMode.entries, settings.scanMode, { it.label }) { mode ->
+            update { it.copy(scanMode = mode) }
         }
     }
 }
@@ -194,7 +227,7 @@ private fun ConnectionSection(
     settings: AppSettings,
     update: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    Section("Connection") {
+    SectionCard("Connection", Icons.Filled.Link) {
         SettingSlider(
             settings.connectionTimeoutSeconds.toFloat(),
             5f..60f,
@@ -204,18 +237,16 @@ private fun ConnectionSection(
         }
         SwitchRow(
             "Auto-reconnect",
-            "Reconnect with back-off after unexpected disconnections",
-            settings.autoReconnect
-        ) { v ->
-            update { it.copy(autoReconnect = v) }
-        }
+            settings.autoReconnect,
+            onChange = { v -> update { it.copy(autoReconnect = v) } },
+            subtitle = "Reconnect with back-off after unexpected disconnections",
+        )
         SwitchRow(
             "Request maximum MTU",
-            "Negotiate MTU 517 after connecting",
-            settings.autoRequestMtu
-        ) { v ->
-            update { it.copy(autoRequestMtu = v) }
-        }
+            settings.autoRequestMtu,
+            onChange = { v -> update { it.copy(autoRequestMtu = v) } },
+            subtitle = "Negotiate MTU 517 after connecting",
+        )
         SettingSlider(
             settings.rssiPollingMillis.toFloat(),
             250f..5_000f,
@@ -246,60 +277,15 @@ private fun SettingSlider(
     onCommit: (Int) -> Unit,
 ) {
     val state = remember(value) { SliderState(value, 0, range) }
-    Text(label(quantize(state.value)))
-    Slider(
-        state = state,
-        onValueChange = { state.value = it },
-        onValueChangeFinished = { onCommit(quantize(state.value)) },
-    )
-}
-
-/**
- * Titled settings card.
- *
- * @param title section title.
- * @param content section rows.
- */
-@Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
-}
-
-/**
- * Accessible switch row; the whole row is the toggle target.
- *
- * @param title setting name.
- * @param subtitle explanation.
- * @param checked current value.
- * @param onChange called with the new value.
- */
-@Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(checked = checked, onCheckedChange = null)
+    Column {
+        Text(
+            label(quantize(state.value)),
+            style = MaterialTheme.typography.bodyLarge.tabularNumbers(),
+        )
+        Slider(
+            state = state,
+            onValueChange = { state.value = it },
+            onValueChangeFinished = { onCommit(quantize(state.value)) },
+        )
     }
 }

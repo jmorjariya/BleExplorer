@@ -1,42 +1,51 @@
 package com.example.bleexplorer.presentation.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fitInside
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.WindowInsetsRulers
+import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.example.bleexplorer.presentation.device.DeviceDetailsScreen
 import com.example.bleexplorer.presentation.gatt.GattExplorerScreen
 import com.example.bleexplorer.presentation.scanner.BleScannerScreen
@@ -44,23 +53,48 @@ import com.example.bleexplorer.presentation.scanner.BleScannerViewModel
 import com.example.bleexplorer.presentation.settings.SettingsScreen
 import com.example.bleexplorer.presentation.terminal.BleTerminalScreen
 import com.example.bleexplorer.presentation.terminal.TerminalHomeScreen
-import com.example.bleexplorer.ui.components.EmptyState
-import com.example.bleexplorer.ui.theme.LocalReducedMotion
-import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 
+/** Size of the selected navigation icon relative to the others. */
+private const val SELECTED_ICON_SCALE = 1.15f
+
+/** Screens slide by this fraction of their width when opening something. */
+private const val SLIDE_FRACTION = 6
+
+/** Starting size of a tab as it fades in. */
+private const val TAB_SCALE = 0.97f
+
 /** A top-level destination shown in the navigation bar/rail. */
-private data class TopLevel(
+internal data class TopLevel(
     val route: Route,
     val routeClass: KClass<*>,
     val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
 )
 
 private val topLevelDestinations = listOf(
-    TopLevel(Route.Devices, Route.Devices::class, "Devices", Icons.Filled.Bluetooth),
-    TopLevel(Route.TerminalHome, Route.TerminalHome::class, "Terminal", Icons.Filled.Terminal),
-    TopLevel(Route.Settings, Route.Settings::class, "Settings", Icons.Filled.Settings),
+    TopLevel(
+        Route.Devices,
+        Route.Devices::class,
+        "Devices",
+        Icons.Outlined.Sensors,
+        Icons.Filled.Sensors
+    ),
+    TopLevel(
+        Route.TerminalHome,
+        Route.TerminalHome::class,
+        "Terminal",
+        Icons.Outlined.Terminal,
+        Icons.Filled.Terminal
+    ),
+    TopLevel(
+        Route.Settings,
+        Route.Settings::class,
+        "Settings",
+        Icons.Outlined.Settings,
+        Icons.Filled.Settings
+    ),
 )
 
 /**
@@ -78,24 +112,93 @@ fun BleExplorerApp() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
+    AppShell(
+        isSelected = { top ->
+            destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true ||
+                    (top.route == Route.TerminalHome && destination?.hasRoute(Route.Terminal::class) == true) ||
+                    (top.route == Route.Devices && destination?.hasRoute(Route.Gatt::class) == true)
+        },
+        onSelect = { navController.navigateTopLevel(it.route) },
+    ) { AppNavHost(navController) }
+}
+
+/**
+ * Navigation bar or rail with the current screen next to it. The screen ends where the keyboard
+ * begins.
+ *
+ * @param isSelected whether a destination is the current one.
+ * @param onSelect opens a destination.
+ * @param content the current screen.
+ */
+@Composable
+internal fun AppShell(
+    isSelected: (TopLevel) -> Boolean,
+    onSelect: (TopLevel) -> Unit,
+    content: @Composable () -> Unit,
+) {
     NavigationSuiteScaffold(
+        layoutType = navigationType(),
         navigationSuiteItems = {
             topLevelDestinations.forEach { top ->
-                val selected =
-                    destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true ||
-                            (top.route == Route.TerminalHome && destination?.hasRoute(Route.Terminal::class) == true) ||
-                            (top.route == Route.Devices && destination?.hasRoute(Route.Gatt::class) == true)
+                val selected = isSelected(top)
                 item(
                     selected = selected,
-                    onClick = { navController.navigateTopLevel(top.route) },
-                    icon = { Icon(top.icon, contentDescription = null) },
+                    onClick = { onSelect(top) },
+                    icon = { NavigationIcon(top, selected) },
                     label = { Text(top.label) },
                 )
             }
         },
     ) {
-        AppNavHost(navController)
+        // Kept outside the screens, because fitInside would also squeeze them by the distance
+        // they still have to slide in from the side.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .fitInside(WindowInsetsRulers.Ime.current),
+        ) { content() }
     }
+}
+
+/**
+ * Places the navigation below the screen in narrow windows and beside it in wide ones. The default
+ * also has it below on a phone held sideways, where it would take a quarter of the height.
+ */
+@Composable
+private fun navigationType(): NavigationSuiteType {
+    val info = currentWindowAdaptiveInfoV2()
+    val isSidewaysPhone = with(info.windowSizeClass) {
+        isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+                !isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    }
+    return if (isSidewaysPhone) {
+        NavigationSuiteType.NavigationRail
+    } else {
+        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(info)
+    }
+}
+
+/**
+ * Navigation icon that fills in and springs up a little when selected.
+ *
+ * @param destination the destination.
+ * @param selected whether it is the current one.
+ */
+@Composable
+private fun NavigationIcon(destination: TopLevel, selected: Boolean) {
+    val scale = animateFloatAsState(
+        targetValue = if (selected) SELECTED_ICON_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "navigationIcon",
+    )
+    Icon(
+        if (selected) destination.selectedIcon else destination.icon,
+        contentDescription = null,
+        modifier = Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+    )
 }
 
 /**
@@ -112,121 +215,105 @@ private fun NavHostController.navigateTopLevel(route: Route) {
     }
 }
 
+/** `true` when both screens are tabs, which sit side by side rather than on top of each other. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    listOf(initialState, targetState).all { entry ->
+        topLevelDestinations.any { entry.destination.hasRoute(it.routeClass) }
+    }
+
 /**
- * Navigation graph with fade/slide transitions (instant when reduced motion is on).
+ * Navigation graph. Opening a screen slides it in and going back slides it out again, while
+ * tabs fade through. The specs come from the theme, so they are instant with reduced motion.
  *
  * @param navController controller.
  */
 @Composable
 private fun AppNavHost(navController: NavHostController) {
-    val reduced = LocalReducedMotion.current
-    val enter: AnimatedContentTransitionScope<*>.() -> EnterTransition = {
-        if (reduced) EnterTransition.None else fadeIn(tween(220)) + slideIntoContainer(
-            AnimatedContentTransitionScope.SlideDirection.Start,
-            tween(220)
-        ) { it / 8 }
-    }
-    val exit: AnimatedContentTransitionScope<*>.() -> ExitTransition = {
-        if (reduced) ExitTransition.None else fadeOut(tween(180))
-    }
-    val popEnter: AnimatedContentTransitionScope<*>.() -> EnterTransition =
-        { if (reduced) EnterTransition.None else fadeIn(tween(220)) }
-    val popExit: AnimatedContentTransitionScope<*>.() -> ExitTransition = {
-        if (reduced) ExitTransition.None else fadeOut(tween(180)) + slideOutOfContainer(
-            AnimatedContentTransitionScope.SlideDirection.End,
-            tween(220)
-        ) { it / 8 }
-    }
+    val motion = MaterialTheme.motionScheme
+    val slide = motion.defaultSpatialSpec<IntOffset>()
+    val scale = motion.defaultSpatialSpec<Float>()
+    val fade = motion.defaultEffectsSpec<Float>()
+    val enter: AnimatedContentTransitionScope<NavBackStackEntry>.(SlideDirection) -> EnterTransition =
+        { direction ->
+            fadeIn(fade) + if (isTabSwitch()) {
+                scaleIn(scale, TAB_SCALE)
+            } else {
+                slideIntoContainer(direction, slide) { it / SLIDE_FRACTION }
+            }
+        }
+    val exit: AnimatedContentTransitionScope<NavBackStackEntry>.(SlideDirection) -> ExitTransition =
+        { direction ->
+            if (isTabSwitch()) {
+                fadeOut(fade)
+            } else {
+                fadeOut(fade) + slideOutOfContainer(direction, slide) { it / SLIDE_FRACTION }
+            }
+        }
     NavHost(
         navController = navController,
         startDestination = Route.Devices,
-        enterTransition = { enter() },
-        exitTransition = { exit() },
-        popEnterTransition = { popEnter() },
-        popExitTransition = { popExit() },
-    ) {
-        composable<Route.Devices> {
-            DevicesListDetail(
-                onOpenGatt = { navController.navigate(Route.Gatt(it)) },
-                onOpenTerminal = { navController.navigate(Route.Terminal(it)) },
-            )
-        }
-        composable<Route.Gatt> { entry ->
-            GattExplorerScreen(
-                address = entry.toRoute<Route.Gatt>().address,
-                onBack = { navController.popBackStack() })
-        }
-        composable<Route.TerminalHome> {
-            TerminalHomeScreen(onOpen = { navController.navigate(Route.Terminal(it)) })
-        }
-        composable<Route.Terminal> { entry ->
-            BleTerminalScreen(
-                address = entry.toRoute<Route.Terminal>().address,
-                onBack = { navController.popBackStack() })
-        }
-        composable<Route.Settings> { SettingsScreen() }
-    }
+        enterTransition = { enter(SlideDirection.Start) },
+        exitTransition = { exit(SlideDirection.Start) },
+        popEnterTransition = { enter(SlideDirection.End) },
+        popExitTransition = { exit(SlideDirection.End) },
+    ) { appRoutes(navController) }
 }
 
 /**
- * Scanner list and device details arranged by [NavigableListDetailPaneScaffold].
+ * All destinations.
  *
- * Compact: one pane at a time; selecting a device navigates to the detail pane and system
- * back returns to the list. Expanded (or an unfolded foldable): both panes side by side.
- * The navigator's state is saveable, so the selected device survives rotation and
- * fold/unfold.
+ * @param navController opens and closes the screens on top of a tab.
+ */
+private fun NavGraphBuilder.appRoutes(navController: NavHostController) {
+    composable<Route.Devices> {
+        DevicesListDetail(
+            onOpenGatt = { navController.navigate(Route.Gatt(it)) },
+            onOpenTerminal = { navController.navigate(Route.Terminal(it)) },
+        )
+    }
+    composable<Route.Gatt> { entry ->
+        GattExplorerScreen(
+            address = entry.toRoute<Route.Gatt>().address,
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<Route.TerminalHome> {
+        TerminalHomeScreen(onOpen = { navController.navigate(Route.Terminal(it)) })
+    }
+    composable<Route.Terminal> { entry ->
+        BleTerminalScreen(
+            address = entry.toRoute<Route.Terminal>().address,
+            onBack = { navController.popBackStack() },
+        )
+    }
+    composable<Route.Settings> { SettingsScreen() }
+}
+
+/**
+ * Scanner list and device details.
  *
  * @param onOpenGatt opens the full-screen GATT explorer.
  * @param onOpenTerminal opens the terminal.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun DevicesListDetail(onOpenGatt: (String) -> Unit, onOpenTerminal: (String) -> Unit) {
-    val navigator = rememberListDetailPaneScaffoldNavigator<String>()
-    val scope = rememberCoroutineScope()
     val scannerViewModel = hiltViewModel<BleScannerViewModel>()
-    val selected =
-        navigator.currentDestination?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }?.contentKey
-    val listVisible =
-        navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
-    NavigableListDetailPaneScaffold(
-        navigator = navigator,
-        listPane = {
-            AnimatedPane {
-                BleScannerScreen(
-                    viewModel = scannerViewModel,
-                    selectedAddress = selected,
-                    onDeviceClick = { address ->
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                address
-                            )
-                        }
-                    },
-                )
-            }
+    DevicePanes(
+        list = { selected, onOpen ->
+            BleScannerScreen(
+                viewModel = scannerViewModel,
+                selectedAddress = selected,
+                onDeviceClick = onOpen,
+            )
         },
-        detailPane = {
-            AnimatedPane {
-                if (selected != null) {
-                    DeviceDetailsScreen(
-                        address = selected,
-                        showBack = !listVisible,
-                        onBack = { scope.launch { navigator.navigateBack() } },
-                        onOpenGatt = onOpenGatt,
-                        onOpenTerminal = onOpenTerminal,
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyState(
-                            Icons.Filled.TouchApp,
-                            "Select a device",
-                            "Choose a device from the list to see its details and GATT services."
-                        )
-                    }
-                }
-            }
+        details = { address, showBack, onBack ->
+            DeviceDetailsScreen(
+                address = address,
+                showBack = showBack,
+                onBack = onBack,
+                onOpenGatt = onOpenGatt,
+                onOpenTerminal = onOpenTerminal,
+            )
         },
     )
 }

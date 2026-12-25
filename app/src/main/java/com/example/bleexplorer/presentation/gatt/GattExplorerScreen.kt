@@ -1,62 +1,46 @@
 package com.example.bleexplorer.presentation.gatt
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.SystemUpdateAlt
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -66,18 +50,24 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bleexplorer.core.constants.BleConstants
 import com.example.bleexplorer.core.utils.DataFormat
-import com.example.bleexplorer.core.utils.PayloadCodec
 import com.example.bleexplorer.data.model.BleCharacteristic
 import com.example.bleexplorer.data.model.BleConnectionState
 import com.example.bleexplorer.data.model.BleService
 import com.example.bleexplorer.data.model.CharacteristicRef
 import com.example.bleexplorer.data.model.NotificationMode
+import com.example.bleexplorer.data.nordic.NordicUuidRegistry
 import com.example.bleexplorer.data.nordic.UuidNameResolver
+import com.example.bleexplorer.ui.components.AppCard
+import com.example.bleexplorer.ui.components.AppScaffold
 import com.example.bleexplorer.ui.components.ConnectionStatusIndicator
 import com.example.bleexplorer.ui.components.EmptyState
+import com.example.bleexplorer.ui.components.IconBadge
 import com.example.bleexplorer.ui.components.LoadingIndicator
-import com.example.bleexplorer.ui.theme.LocalReducedMotion
+import com.example.bleexplorer.ui.components.SnackbarEffect
 import com.example.bleexplorer.ui.theme.MonoTextStyle
+import com.example.bleexplorer.ui.theme.animatedItem
+import com.example.bleexplorer.ui.theme.revealEnter
+import com.example.bleexplorer.ui.theme.revealExit
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -121,7 +111,6 @@ fun gattActionsFor(viewModel: GattExplorerViewModel, onRequestWrite: (BleCharact
  * @param address device MAC address.
  * @param onBack navigates back.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GattExplorerScreen(address: String, onBack: () -> Unit) {
     val viewModel =
@@ -131,50 +120,30 @@ fun GattExplorerScreen(address: String, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var writeTarget by remember { mutableStateOf<BleCharacteristic?>(null) }
-    LaunchedEffect(state.message) {
-        state.message?.let { snackbar.showSnackbar(it); viewModel.onMessageShown() }
-    }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("GATT Explorer") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            "Back"
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = viewModel::onRefreshServices,
-                        enabled = state.connectionState == BleConnectionState.READY
-                    ) {
-                        Icon(Icons.Filled.Refresh, "Rediscover services")
-                    }
-                },
-            )
+    SnackbarEffect(state.message, snackbar, viewModel::onMessageShown)
+    val listState = rememberLazyListState()
+    AppScaffold(
+        title = { Text("GATT Explorer") },
+        onBack = onBack,
+        scrollState = listState,
+        actions = {
+            IconButton(
+                onClick = viewModel::onRefreshServices,
+                enabled = state.connectionState == BleConnectionState.READY
+            ) {
+                Icon(Icons.Filled.Refresh, "Rediscover services")
+            }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbar = snackbar,
     ) { padding ->
         GattExplorerContent(
             state = state,
             actions = gattActionsFor(viewModel) { writeTarget = it },
             modifier = Modifier.padding(padding),
+            listState = listState,
         )
     }
-    writeTarget?.let { target ->
-        WriteCharacteristicDialog(
-            characteristic = target,
-            mtu = state.mtu,
-            onDismiss = { writeTarget = null },
-            onWrite = { input, format, type ->
-                viewModel.onWrite(target.ref, input, format, type)
-                writeTarget = null
-            },
-        )
-    }
+    WriteDialogHost(writeTarget, state.mtu, viewModel, onClose = { writeTarget = null })
 }
 
 /**
@@ -183,18 +152,28 @@ fun GattExplorerScreen(address: String, onBack: () -> Unit) {
  * @param state UI state.
  * @param actions user actions.
  * @param modifier layout modifier.
+ * @param listState scroll state.
  */
 @Composable
-fun GattExplorerContent(state: GattUiState, actions: GattActions, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("gattList"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { ConnectionStatusIndicator(state.connectionState) }
-        gattServiceItems(state, actions)
+fun GattExplorerContent(
+    state: GattUiState,
+    actions: GattActions,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 840.dp)
+                .fillMaxSize()
+                .testTag("gattList"),
+            state = listState,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "status") { ConnectionStatusIndicator(state.connectionState) }
+            gattServiceItems(state, actions)
+        }
     }
 }
 
@@ -206,44 +185,51 @@ fun GattExplorerContent(state: GattUiState, actions: GattActions, modifier: Modi
  * @param actions user actions.
  */
 fun LazyListScope.gattServiceItems(state: GattUiState, actions: GattActions) {
-    when {
-        state.connectionState == BleConnectionState.DISCOVERING_SERVICES ||
-                state.connectionState == BleConnectionState.CONNECTING ||
-                state.connectionState == BleConnectionState.CONNECTED -> item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                LoadingIndicator(
-                    state.connectionState.label
+    when (state.connectionState) {
+        BleConnectionState.CONNECTING,
+        BleConnectionState.CONNECTED,
+        BleConnectionState.DISCOVERING_SERVICES -> item(key = "gattLoading") {
+            Centered(animatedItem()) { LoadingIndicator(state.connectionState.label) }
+        }
+
+        BleConnectionState.READY -> if (state.services.isEmpty()) {
+            item(key = "gattEmpty") {
+                Centered(animatedItem()) {
+                    EmptyState(
+                        Icons.Filled.SearchOff,
+                        "No services",
+                        "The device reported an empty GATT database.",
+                    )
+                }
+            }
+        } else {
+            items(state.services, key = { "svc-" + it.key() }) { service ->
+                ServiceCard(
+                    service,
+                    expanded = service.key() in state.expandedServices,
+                    state = state,
+                    actions = actions,
+                    modifier = animatedItem(),
                 )
             }
         }
 
-        state.connectionState != BleConnectionState.READY -> item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        else -> item(key = "gattOffline") {
+            Centered(animatedItem()) {
                 EmptyState(
                     Icons.Filled.SearchOff,
                     "Not connected",
-                    "Connect to the device to explore its GATT services."
+                    "Connect to the device to explore its GATT services.",
                 )
             }
         }
-
-        state.services.isEmpty() -> item {
-            EmptyState(
-                Icons.Filled.SearchOff,
-                "No services",
-                "The device reported an empty GATT database."
-            )
-        }
-
-        else -> items(state.services, key = { "svc-" + it.key() }) { service ->
-            ServiceCard(
-                service,
-                expanded = service.key() in state.expandedServices,
-                state = state,
-                actions = actions
-            )
-        }
     }
+}
+
+/** Centres [content] in the full width of the list. */
+@Composable
+private fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
 }
 
 /**
@@ -253,61 +239,22 @@ fun LazyListScope.gattServiceItems(state: GattUiState, actions: GattActions) {
  * @param expanded whether characteristics are visible.
  * @param state UI state (values, subscriptions, formats).
  * @param actions user actions.
+ * @param modifier layout modifier.
  */
 @Composable
 private fun ServiceCard(
     service: BleService,
     expanded: Boolean,
     state: GattUiState,
-    actions: GattActions
+    actions: GattActions,
+    modifier: Modifier = Modifier,
 ) {
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
-    ElevatedCard(
-        Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = if (expanded) "Collapse" else "Expand"
-                ) { actions.onToggleService(service.key()) }
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                .padding(16.dp)
-                .testTag("service-${service.uuid}"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    UuidNameResolver.serviceName(service.uuid) ?: "Custom service",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    BleConstants.format(service.uuid),
-                    style = MonoTextStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "${if (service.isPrimary) "Primary" else "Secondary"} service · ${service.characteristics.size} characteristics",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Icon(
-                Icons.Filled.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.rotate(rotation)
-            )
-        }
-        AnimatedVisibility(
-            expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
+    AppCard(modifier) {
+        ServiceHeader(service, expanded, onClick = { actions.onToggleService(service.key()) })
+        AnimatedVisibility(expanded, enter = revealEnter(), exit = revealExit()) {
             Column(
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 service.characteristics.forEach { CharacteristicCard(it, state, actions) }
             }
@@ -316,214 +263,73 @@ private fun ServiceCard(
 }
 
 /**
- * One characteristic with property badges, the actions its properties allow, the latest
- * value in the chosen format, recent notifications with timestamps and its descriptors.
+ * Service name, UUID and size, with an arrow that turns as the section opens.
  *
- * @param characteristic the characteristic.
- * @param state UI state.
- * @param actions user actions.
+ * @param service the service.
+ * @param expanded whether the section is open.
+ * @param onClick opens or closes the section.
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun CharacteristicCard(
-    characteristic: BleCharacteristic,
-    state: GattUiState,
-    actions: GattActions
-) {
-    val ref = characteristic.ref
-    val busy = ref in state.busy
-    val subscription = state.subscriptions[ref] ?: NotificationMode.DISABLED
-    val format = state.formats[ref] ?: DataFormat.HEX
-    Card(
+private fun ServiceHeader(service: BleService, expanded: Boolean, onClick: () -> Unit) {
+    val rotation = animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "chevron",
+    )
+    val count = service.characteristics.size
+    Row(
         Modifier
             .fillMaxWidth()
-            .testTag("char-${characteristic.uuid}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) "Collapse" else "Expand",
+                onClick = onClick,
+            )
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            .padding(16.dp)
+            .testTag("service-${service.uuid}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconBadge(serviceIcon(service.uuid))
+        Column(Modifier.weight(1f)) {
             Text(
-                UuidNameResolver.characteristicName(characteristic.uuid) ?: "Custom characteristic",
-                style = MaterialTheme.typography.titleSmall
+                UuidNameResolver.serviceName(service.uuid) ?: "Custom service",
+                style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                BleConstants.format(characteristic.uuid),
+                BleConstants.format(service.uuid),
                 style = MonoTextStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                characteristic.properties.forEach { PropertyBadge(it.label) }
-            }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Only operations the characteristic actually supports are offered.
-                if (characteristic.canRead) FilledTonalButton(
-                    onClick = { actions.onRead(ref) },
-                    enabled = !busy
-                ) { Text("Read") }
-                if (characteristic.supportedWriteTypes.isNotEmpty()) {
-                    FilledTonalButton(
-                        onClick = { actions.onRequestWrite(characteristic) },
-                        enabled = !busy
-                    ) { Text("Write") }
-                }
-                if (characteristic.canNotify) {
-                    val on = subscription == NotificationMode.NOTIFY
-                    OutlinedButton(
-                        onClick = {
-                            actions.onSetNotification(
-                                ref,
-                                if (on) NotificationMode.DISABLED else NotificationMode.NOTIFY
-                            )
-                        },
-                        enabled = !busy && subscription != NotificationMode.INDICATE,
-                    ) { Text(if (on) "Disable notifications" else "Enable notifications") }
-                }
-                if (characteristic.canIndicate) {
-                    val on = subscription == NotificationMode.INDICATE
-                    OutlinedButton(
-                        onClick = {
-                            actions.onSetNotification(
-                                ref,
-                                if (on) NotificationMode.DISABLED else NotificationMode.INDICATE
-                            )
-                        },
-                        enabled = !busy && subscription != NotificationMode.NOTIFY,
-                    ) { Text(if (on) "Disable indications" else "Enable indications") }
-                }
-            }
-            val latest = state.latestValues[ref]
-            val history = state.history[ref].orEmpty()
-            if (latest != null || history.isNotEmpty()) {
-                FormatSelector(format) { actions.onFormatChange(ref, it) }
-            }
-            latest?.let { value ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Column(
-                        Modifier
-                            .padding(8.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Text(
-                            "${
-                                value.source.name.lowercase().replaceFirstChar { it.uppercase() }
-                            } · ${TimestampFormatter.format(value.timestamp)} · ${value.value.size} bytes",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        val text = PayloadCodec.decode(value.value, format)
-                        if (LocalReducedMotion.current) {
-                            Text(
-                                text,
-                                style = MonoTextStyle,
-                                modifier = Modifier.testTag("value-${characteristic.uuid}")
-                            )
-                        } else {
-                            Crossfade(targetState = text, label = "value") {
-                                Text(
-                                    it,
-                                    style = MonoTextStyle,
-                                    modifier = Modifier.testTag("value-${characteristic.uuid}")
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (history.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Recent updates",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { actions.onClearHistory(ref) }) { Text("Clear") }
-                }
-                history.take(5).forEach { value ->
-                    Text(
-                        "${TimestampFormatter.format(value.timestamp)}  ${
-                            PayloadCodec.decode(
-                                value.value,
-                                format
-                            )
-                        }",
-                        style = MonoTextStyle,
-                        maxLines = 2,
-                    )
-                }
-            }
-            if (characteristic.descriptors.isNotEmpty()) {
-                HorizontalDivider()
-                characteristic.descriptors.forEach { descriptor ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                UuidNameResolver.descriptorName(descriptor.uuid) ?: "Descriptor",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(BleConstants.format(descriptor.uuid), style = MonoTextStyle)
-                            state.descriptorValues[ref to descriptor.uuid]?.let {
-                                Text(
-                                    PayloadCodec.decode(it, format),
-                                    style = MonoTextStyle,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = { actions.onReadDescriptor(ref, descriptor.uuid) },
-                            enabled = !busy
-                        ) { Text("Read") }
-                    }
-                }
-            }
+            Text(
+                "${if (service.isPrimary) "Primary" else "Secondary"} service · " +
+                        "$count ${if (count == 1) "characteristic" else "characteristics"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    }
-}
-
-/**
- * Small, non-interactive tonal badge naming a characteristic property.
- *
- * @param label property name.
- */
-@Composable
-fun PropertyBadge(label: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        Icon(
+            Icons.Filled.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.graphicsLayer { rotationZ = rotation.value },
         )
     }
 }
 
 /**
- * HEX / ASCII / UTF-8 segmented selector.
+ * Icon that helps to spot common services in a long list.
  *
- * @param selected current format.
- * @param onSelect called with the new format.
+ * @param uuid service UUID.
+ * @return a specific icon, or a generic one for other services.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FormatSelector(selected: DataFormat, onSelect: (DataFormat) -> Unit) {
-    SingleChoiceSegmentedButtonRow {
-        DataFormat.entries.forEachIndexed { index, format ->
-            SegmentedButton(
-                selected = format == selected,
-                onClick = { onSelect(format) },
-                shape = SegmentedButtonDefaults.itemShape(index, DataFormat.entries.size),
-            ) { Text(format.label) }
-        }
-    }
+private fun serviceIcon(uuid: UUID): ImageVector = when (uuid) {
+    BleConstants.uuid16(0x180A) -> Icons.Filled.Info // Device Information
+    BleConstants.uuid16(0x180D) -> Icons.Filled.MonitorHeart // Heart Rate
+    BleConstants.uuid16(0x180F) -> Icons.Filled.BatteryStd // Battery
+    NordicUuidRegistry.NUS_SERVICE -> Icons.Filled.Terminal
+    NordicUuidRegistry.SECURE_DFU_SERVICE,
+    NordicUuidRegistry.LEGACY_DFU_SERVICE -> Icons.Filled.SystemUpdateAlt
+
+    else -> Icons.Filled.AccountTree
 }
