@@ -102,16 +102,19 @@ Key design points:
 - **Nordic DFU:** pick a firmware `.zip`, run Secure or Legacy DFU through
   `no.nordicsemi.android:dfu` in a foreground service, with progress, abort and error reporting.
   This card only appears when the device advertises or exposes a DFU service.
-- **Settings:** theme (system/light/dark), dynamic colour, reduce motion, scan/connection
-  timeouts, scan mode, auto-reconnect, auto MTU request, RSSI polling interval, terminal
-  defaults, diagnostic log viewer with export and clear.
+- **Settings:** theme (system/light/dark), dynamic colour (off by default, so the app shows its
+  own palette), reduce motion, scan/connection timeouts, scan mode, auto-reconnect, auto MTU
+  request, RSSI polling interval, terminal defaults, diagnostic log viewer with export and clear.
+- **Theme:** teal, blue and apricot palettes for light and dark in `ui/theme/Color.kt`, plus
+  separate colours for connection states. Tests check that text stays readable (WCAG AA).
 - **Adaptive UI:** bottom navigation on compact widths, navigation rail on medium, list-detail
   two-pane layout on expanded widths. Selection survives folding/unfolding and rotation.
-- **Motion:** radar scan animation, animated signal bars, connection status transitions and
-  pulse, list item placement, service expand/collapse with rotating chevron, filter panel and
-  Bluetooth banner reveal, screen and pane transitions, floating empty state, animated scan
-  button icon and label, and progress indicators. All are disabled when "Reduce motion"
-  is on or the system animator scale is 0.
+- **Motion:** radar whose sweep lights up a blip per device, signal bars and gauge, a link between
+  phone and device that shows the connection state, status ripples, list item placement, expanding
+  service cards, wavy progress bars and screen transitions. With "Reduce motion" on, or
+  animations turned off in Android's settings, only plain progress indicators still move.
+- **Accessibility:** layouts rearrange for 200% text and 320 dp wide phones instead of cutting text
+  off, and screen readers announce connection changes.
 
 ## Permissions
 
@@ -134,8 +137,9 @@ Android 12+ may filter some beacon advertisements from scan results; that is a p
   Nordic UART manager, filters and scanner ViewModel. All BLE access goes through fakes in
   `app/src/test/.../fakes/Fakes.kt`; no hardware is needed.
 - **Compose UI tests (Robolectric, JVM):** scanner screen states, filters and selection, GATT
-  explorer actions and value formats, terminal send/receive, theme and adaptive navigation at
-  compact/medium/expanded sizes.
+  explorer actions and value formats, write validation, terminal send/receive, log export,
+  settings, theme colours, reduced motion, large text, narrow screens, the on-screen keyboard, screen
+  reader output and adaptive navigation at compact/medium/expanded sizes.
 - **Instrumented tests:** `app/src/androidTest` with a Hilt test runner; run on any emulator.
 
 ## Hardware-dependent limitations
