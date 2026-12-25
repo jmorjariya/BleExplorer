@@ -1,134 +1,113 @@
 package com.example.bleexplorer.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.example.bleexplorer.ui.theme.LocalReducedMotion
+import com.example.bleexplorer.ui.theme.rememberLoop
 
-/** Duration of one full shimmer sweep, in milliseconds. */
-private const val SHIMMER_DURATION_MILLIS = 1_200
+/** Duration of one full shimmer sweep. */
+private const val SHIMMER_MILLIS = 1_300
 
-/** Width of the moving highlight band, in pixels. */
-private const val SHIMMER_BAND_WIDTH = 350f
+/** Width of the moving highlight. */
+private val ShimmerBand = 160.dp
 
-/** Number of skeleton cards shown while waiting for the first scan results. */
-private const val SHIMMER_PLACEHOLDER_COUNT = 5
+/** Distance the highlight travels at least, so that it moves at the same speed in all shapes. */
+private val ShimmerTravel = 420.dp
 
-/**
- * An animated brush that sweeps a bright band across a muted base, used to give skeleton
- * placeholders the "shimmer" loading effect. The animation runs on the render thread via
- * [rememberInfiniteTransition] and only invalidates the draw phase, so it never recomposes the
- * device list. With reduced motion enabled a static gradient is returned instead.
- *
- * @return the brush to paint skeleton shapes with.
- */
-@Composable
-private fun rememberShimmerBrush(): Brush {
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
-    val colors = listOf(base, highlight, base)
-    if (LocalReducedMotion.current) {
-        return Brush.horizontalGradient(colors)
-    }
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val offset by transition.animateFloat(
-        initialValue = -SHIMMER_BAND_WIDTH,
-        targetValue = SHIMMER_BAND_WIDTH * 2,
-        animationSpec = infiniteRepeatable(
-            tween(SHIMMER_DURATION_MILLIS, easing = LinearEasing),
-            RepeatMode.Restart
-        ),
-        label = "offset",
-    )
-    return Brush.linearGradient(
-        colors = colors,
-        start = Offset(offset, 0f),
-        end = Offset(offset + SHIMMER_BAND_WIDTH, 0f),
-    )
-}
+/** Number of placeholder cards shown while waiting for the first scan results. */
+private const val PLACEHOLDER_COUNT = 5
+
+/** How much fainter each card is than the one above it. */
+private const val FADE_PER_CARD = 0.17f
 
 /**
- * A single skeleton card mimicking a [BleDeviceCard]: a round avatar block and two text lines.
+ * Fills a shape with a muted colour and a highlight that sweeps across it. Only redraws.
  *
- * @param brush shimmer brush shared across placeholders so they animate in sync.
- * @param modifier layout modifier.
+ * @param shape placeholder outline.
+ * @param progress position of the highlight, shared by all shapes.
+ * @return the modifier.
  */
 @Composable
-fun ShimmerDeviceCard(brush: Brush, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(brush),
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.6f)
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(brush),
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.4f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(brush),
-                )
-            }
+private fun Modifier.shimmer(shape: Shape, progress: State<Float>): Modifier {
+    val base = MaterialTheme.colorScheme.surfaceContainerHighest
+    val highlight = MaterialTheme.colorScheme.primaryContainer
+    return clip(shape).drawWithCache {
+        val band = ShimmerBand.toPx()
+        val travel = maxOf(ShimmerTravel.toPx(), size.width) + band
+        val brush = Brush.horizontalGradient(listOf(base, highlight, base), startX = 0f, endX = band)
+        onDrawBehind {
+            val left = travel * progress.value - band
+            translate(left) { drawRect(brush, topLeft = Offset(-left, 0f), size = size) }
         }
     }
 }
 
 /**
- * A column of shimmering skeleton cards shown while a scan is running but no devices have been
- * discovered yet, giving immediate feedback that work is in progress.
+ * Placeholder with the same layout as a [BleDeviceCard], so results replace it without a jump.
  *
+ * @param progress position of the highlight.
  * @param modifier layout modifier.
- * @param count number of skeleton cards to show.
  */
 @Composable
-fun ShimmerDeviceList(modifier: Modifier = Modifier, count: Int = SHIMMER_PLACEHOLDER_COUNT) {
-    val brush = rememberShimmerBrush()
+private fun ShimmerDeviceCard(progress: State<Float>, modifier: Modifier = Modifier) {
+    val line = MaterialTheme.shapes.extraSmall
+    AppCard(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.size(44.dp).shimmer(CircleShape, progress))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.fillMaxWidth(0.7f).height(16.dp).shimmer(line, progress))
+                    Spacer(Modifier.fillMaxWidth(0.5f).height(12.dp).shimmer(line, progress))
+                }
+                Spacer(Modifier.width(26.dp).height(18.dp).shimmer(line, progress))
+            }
+            Spacer(Modifier.align(Alignment.End).width(108.dp).height(36.dp).shimmer(CircleShape, progress))
+        }
+    }
+}
+
+/**
+ * Placeholder cards shown while a scan is running but nothing has been discovered yet. They
+ * fade towards the bottom to suggest a list that is still filling, and keep still when motion is
+ * reduced.
+ *
+ * @param modifier layout modifier.
+ */
+@Composable
+fun ShimmerDeviceList(modifier: Modifier = Modifier) {
+    val progress = rememberLoop(running = true, SHIMMER_MILLIS)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("shimmerList"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        repeat(count) { ShimmerDeviceCard(brush) }
+        repeat(PLACEHOLDER_COUNT) { index ->
+            ShimmerDeviceCard(progress, Modifier.graphicsLayer { alpha = 1f - index * FADE_PER_CARD })
+        }
     }
 }

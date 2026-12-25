@@ -162,17 +162,7 @@ data class StatusColors(
     val connecting: Color,
     val error: Color,
     val idle: Color,
-) {
-    /** Fixed colours still used by components that have not moved to the themed ones. */
-    companion object {
-        val Connected = Color(0xFF2E7D32)
-        val ConnectedDark = Color(0xFF81C784)
-        val Connecting = Color(0xFFF9A825)
-        val Error = Color(0xFFD32F2F)
-        val ErrorDark = Color(0xFFEF9A9A)
-        val Idle = Color(0xFF757575)
-    }
-}
+)
 
 internal val LightStatusColors = StatusColors(
     connected = Color(0xFF176F31),

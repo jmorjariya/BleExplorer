@@ -1,0 +1,90 @@
+package com.example.bleexplorer.ui.components
+
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+
+/**
+ * Screen frame with a title bar that takes on a tint while content is scrolled beneath it.
+ *
+ * @param title title bar content.
+ * @param onBack navigates back, or `null` to hide the back button.
+ * @param scrollState scroll position of the content, or `null` when it never touches the bar.
+ * @param actions buttons at the end of the title bar.
+ * @param snackbar messages to show, if the screen has any.
+ * @param floatingActionButton main action, if the screen has one.
+ * @param showTitleBar `false` to leave all the room to the content for a while.
+ * @param content the screen, which must apply the given padding.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppScaffold(
+    title: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null,
+    scrollState: ScrollableState? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbar: SnackbarHostState? = null,
+    floatingActionButton: @Composable () -> Unit = {},
+    showTitleBar: Boolean = true,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val scrollBehavior = scrollState?.let { TopAppBarDefaults.pinnedScrollBehavior(it) }
+    Scaffold(
+        // The screen already ends above the keyboard, and the system's bar is below that.
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.ime),
+        topBar = {
+            if (showTitleBar) {
+                TopAppBar(
+                    title = title,
+                    navigationIcon = {
+                        onBack?.let {
+                            IconButton(onClick = it) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            }
+                        }
+                    },
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
+        },
+        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
+        floatingActionButton = floatingActionButton,
+        content = content,
+    )
+}
+
+/**
+ * Shows a message in the snackbar and reports when it is gone, so it does not appear again.
+ *
+ * @param message what to show, or `null` for nothing.
+ * @param snackbar where to show it.
+ * @param onShown called once the message has disappeared.
+ */
+@Composable
+fun SnackbarEffect(message: String?, snackbar: SnackbarHostState, onShown: () -> Unit) {
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        snackbar.showSnackbar(message)
+        currentOnShown()
+    }
+}
