@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -37,10 +39,16 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, role = Role.Switch) { on ->
+                haptics.performHapticFeedback(
+                    if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+                )
+                onChange(on)
+            }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -38,6 +38,7 @@ import com.example.bleexplorer.presentation.gatt.WriteDialogHost
 import com.example.bleexplorer.presentation.gatt.gattActionsFor
 import com.example.bleexplorer.presentation.gatt.gattServiceItems
 import com.example.bleexplorer.ui.components.AppScaffold
+import com.example.bleexplorer.ui.components.ConnectionHaptics
 import com.example.bleexplorer.ui.components.SnackbarEffect
 import com.example.bleexplorer.ui.theme.animatedItem
 
@@ -192,6 +193,7 @@ fun DeviceDetailsContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    ConnectionHaptics(state.connection.state)
     val ready = state.connection.state == BleConnectionState.READY
     val showNordic =
         state.nordic.any || state.nordic.hasDeviceInformation || state.dfu != DfuState.Idle

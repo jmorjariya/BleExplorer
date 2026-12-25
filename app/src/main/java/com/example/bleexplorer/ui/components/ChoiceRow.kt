@@ -12,7 +12,9 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -45,11 +47,17 @@ fun <T> ChoiceRow(
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     EqualButtons(modifier.clip(GroupShape).selectableGroup()) {
         options.forEach { option ->
             ToggleButton(
                 checked = option == selected,
-                onCheckedChange = { onSelect(option) },
+                onCheckedChange = {
+                    if (option != selected) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    }
+                    onSelect(option)
+                },
                 modifier = Modifier.semantics { role = Role.RadioButton },
                 shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
                 colors = ToggleButtonDefaults.colors(
