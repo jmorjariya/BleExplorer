@@ -3,6 +3,7 @@ package com.example.bleexplorer.presentation.device
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,7 @@ import com.example.bleexplorer.ui.components.SignalGauge
 import com.example.bleexplorer.ui.components.SwitchRow
 import com.example.bleexplorer.ui.theme.HeroColors
 import com.example.bleexplorer.ui.theme.MonoTextStyle
+import com.example.bleexplorer.ui.theme.pressScale
 
 /** Digits in the largest MTU, 517. */
 private const val MTU_DIGITS = 3
@@ -133,7 +136,10 @@ private fun ConnectionButton(state: BleConnectionState, hero: HeroColors, action
         colorSpec,
         label = "buttonContent",
     )
+    val interactions = remember { MutableInteractionSource() }
     Button(
+        modifier = Modifier.pressScale(interactions),
+        interactionSource = interactions,
         onClick = if (state.isIdle) actions.onConnect else actions.onDisconnect,
         enabled = state != BleConnectionState.DISCONNECTING,
         colors = ButtonDefaults.buttonColors(

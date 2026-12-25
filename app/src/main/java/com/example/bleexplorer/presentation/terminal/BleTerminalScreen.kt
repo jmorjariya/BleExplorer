@@ -2,6 +2,7 @@ package com.example.bleexplorer.presentation.terminal
 
 import android.content.ClipData
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +79,7 @@ import com.example.bleexplorer.ui.components.Tag
 import com.example.bleexplorer.ui.components.TagTone
 import com.example.bleexplorer.ui.components.rememberLogExport
 import com.example.bleexplorer.ui.theme.MonoTextStyle
+import com.example.bleexplorer.ui.theme.pressScale
 import kotlinx.coroutines.launch
 
 /** Height the title, status, some messages and the whole input bar need with normal text. */
@@ -465,10 +467,13 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "sendScale",
     )
+    val interactions = remember { MutableInteractionSource() }
     FilledIconButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactions,
         modifier = Modifier
+            .pressScale(interactions)
             .size(48.dp)
             .graphicsLayer {
                 scaleX = scale.value
