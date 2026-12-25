@@ -64,6 +64,7 @@ import com.example.bleexplorer.ui.components.EmptyState
 import com.example.bleexplorer.ui.components.IconBadge
 import com.example.bleexplorer.ui.components.LoadingIndicator
 import com.example.bleexplorer.ui.components.SnackbarEffect
+import com.example.bleexplorer.ui.components.screenPadding
 import com.example.bleexplorer.ui.theme.MonoTextStyle
 import com.example.bleexplorer.ui.theme.animatedItem
 import com.example.bleexplorer.ui.theme.revealEnter
@@ -139,8 +140,8 @@ fun GattExplorerScreen(address: String, onBack: () -> Unit) {
         GattExplorerContent(
             state = state,
             actions = gattActionsFor(viewModel) { writeTarget = it },
-            modifier = Modifier.padding(padding),
             listState = listState,
+            bars = padding,
         )
     }
     WriteDialogHost(writeTarget, state.mtu, viewModel, onClose = { writeTarget = null })
@@ -153,6 +154,7 @@ fun GattExplorerScreen(address: String, onBack: () -> Unit) {
  * @param actions user actions.
  * @param modifier layout modifier.
  * @param listState scroll state.
+ * @param bars space taken up by bars, which content scrolls under.
  */
 @Composable
 fun GattExplorerContent(
@@ -160,6 +162,7 @@ fun GattExplorerContent(
     actions: GattActions,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    bars: PaddingValues = PaddingValues(),
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -168,7 +171,7 @@ fun GattExplorerContent(
                 .fillMaxSize()
                 .testTag("gattList"),
             state = listState,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = screenPadding(bars),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "status") { ConnectionStatusIndicator(state.connectionState) }

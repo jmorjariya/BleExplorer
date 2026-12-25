@@ -48,6 +48,7 @@ import com.example.bleexplorer.ui.components.ChoiceRow
 import com.example.bleexplorer.ui.components.SectionCard
 import com.example.bleexplorer.ui.components.SwitchRow
 import com.example.bleexplorer.ui.components.rememberLogExport
+import com.example.bleexplorer.ui.components.screenPadding
 import com.example.bleexplorer.ui.theme.MonoTextStyle
 import com.example.bleexplorer.ui.theme.animatedItem
 import com.example.bleexplorer.ui.theme.tabularNumbers
@@ -85,8 +86,8 @@ fun SettingsScreen() {
                 onExportLogs = { exportLog("ble-explorer-log.txt") },
                 onClearLogs = viewModel::clearLogs,
             ),
-            modifier = Modifier.padding(padding),
             listState = listState,
+            bars = padding,
         )
     }
 }
@@ -99,6 +100,7 @@ fun SettingsScreen() {
  * @param actions user actions.
  * @param modifier layout modifier.
  * @param listState scroll state.
+ * @param bars space taken up by bars, which content scrolls under.
  */
 @Composable
 fun SettingsContent(
@@ -107,6 +109,7 @@ fun SettingsContent(
     actions: SettingsActions,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    bars: PaddingValues = PaddingValues(),
 ) {
     var showLogs by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -115,7 +118,7 @@ fun SettingsContent(
                 .widthIn(max = 720.dp)
                 .fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = screenPadding(bars),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { AppearanceSection(settings, actions.onUpdate) }

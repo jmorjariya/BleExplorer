@@ -1,6 +1,7 @@
 package com.example.bleexplorer.ui.components
 
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -21,9 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 
 /**
- * Screen frame with a title bar that takes on a tint while content is scrolled beneath it.
+ * Screen frame with a translucent title bar that content scrolls under.
  *
  * @param title title bar content.
  * @param onBack navigates back, or `null` to hide the back button.
@@ -32,7 +37,8 @@ import androidx.compose.runtime.rememberUpdatedState
  * @param snackbar messages to show, if the screen has any.
  * @param floatingActionButton main action, if the screen has one.
  * @param showTitleBar `false` to leave all the room to the content for a while.
- * @param content the screen, which must apply the given padding.
+ * @param content the screen, which must apply the given padding. To pass under the title bar,
+ *   scrolling content applies it inside the scrolling area, see [screenPadding].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +52,8 @@ fun AppScaffold(
     showTitleBar: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scrollBehavior = scrollState?.let { TopAppBarDefaults.pinnedScrollBehavior(it) }
+    val background = MaterialTheme.colorScheme.background
+    val screen = rememberGraphicsLayer()
     Scaffold(
         // The screen already ends above the keyboard, and the system's bar is below that.
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.ime),
@@ -54,6 +61,7 @@ fun AppScaffold(
             if (showTitleBar) {
                 TopAppBar(
                     title = title,
+                    modifier = if (scrollState != null) Modifier.backdrop(screen, background) else Modifier,
                     navigationIcon = {
                         onBack?.let {
                             IconButton(onClick = it) {
@@ -62,14 +70,15 @@ fun AppScaffold(
                         }
                     },
                     actions = actions,
-                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
             }
         },
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         floatingActionButton = floatingActionButton,
-        content = content,
-    )
+    ) { padding ->
+        Box(if (scrollState != null) Modifier.copyTo(screen, background) else Modifier) { content(padding) }
+    }
 }
 
 /**

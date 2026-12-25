@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -40,6 +39,7 @@ import com.example.bleexplorer.presentation.gatt.gattServiceItems
 import com.example.bleexplorer.ui.components.AppScaffold
 import com.example.bleexplorer.ui.components.ConnectionHaptics
 import com.example.bleexplorer.ui.components.SnackbarEffect
+import com.example.bleexplorer.ui.components.screenPadding
 import com.example.bleexplorer.ui.theme.animatedItem
 
 /** User actions on the device details pane, grouped for the stateless content composable. */
@@ -111,8 +111,8 @@ fun DeviceDetailsScreen(
                 onOpenTerminal = { onOpenTerminal(address) },
             ),
             gattActions = gattActionsFor(gattViewModel) { writeTarget = it },
-            modifier = Modifier.padding(padding),
             listState = listState,
+            bars = padding,
         )
     }
     WriteDialogHost(writeTarget, gattState.mtu, gattViewModel, onClose = { writeTarget = null })
@@ -183,6 +183,7 @@ private fun rememberFirmwarePicker(onPicked: (Uri) -> Unit): () -> Unit {
  * @param gattActions user actions on GATT items.
  * @param modifier layout modifier.
  * @param listState scroll state.
+ * @param bars space taken up by bars, which content scrolls under.
  */
 @Composable
 fun DeviceDetailsContent(
@@ -192,6 +193,7 @@ fun DeviceDetailsContent(
     gattActions: GattActions,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    bars: PaddingValues = PaddingValues(),
 ) {
     ConnectionHaptics(state.connection.state)
     val ready = state.connection.state == BleConnectionState.READY
@@ -203,7 +205,7 @@ fun DeviceDetailsContent(
                 .widthIn(max = 840.dp)
                 .fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = screenPadding(bars),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "connection") { ConnectionCard(state, actions) }

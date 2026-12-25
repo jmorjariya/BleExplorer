@@ -39,14 +39,15 @@ import com.example.bleexplorer.ui.components.DeviceAvatar
 import com.example.bleexplorer.ui.components.EmptyState
 import com.example.bleexplorer.ui.components.Tag
 import com.example.bleexplorer.ui.components.TagTone
+import com.example.bleexplorer.ui.components.screenPadding
 import com.example.bleexplorer.ui.theme.MonoTextStyle
 import com.example.bleexplorer.ui.theme.animatedItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
 /**
  * A connected device offered on the terminal start page.
@@ -83,7 +84,7 @@ fun TerminalHomeScreen(onOpen: (String) -> Unit) {
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     AppScaffold(title = { Text("BLE Terminal") }, scrollState = listState) { padding ->
-        TerminalHomeContent(devices, onOpen, Modifier.padding(padding), listState)
+        TerminalHomeContent(devices, onOpen, listState = listState, bars = padding)
     }
 }
 
@@ -94,6 +95,7 @@ fun TerminalHomeScreen(onOpen: (String) -> Unit) {
  * @param onOpen opens the terminal for a device.
  * @param modifier layout modifier.
  * @param listState scroll state.
+ * @param bars space taken up by bars, which content scrolls under.
  */
 @Composable
 fun TerminalHomeContent(
@@ -101,9 +103,10 @@ fun TerminalHomeContent(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    bars: PaddingValues = PaddingValues(),
 ) {
     if (devices.isEmpty()) {
-        CenteredScreen(modifier) {
+        CenteredScreen(modifier.padding(bars)) {
             EmptyState(
                 Icons.Filled.Terminal,
                 "No connected devices",
@@ -115,7 +118,7 @@ fun TerminalHomeContent(
     LazyColumn(
         modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = screenPadding(bars),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(devices, key = { it.address }) { device ->
