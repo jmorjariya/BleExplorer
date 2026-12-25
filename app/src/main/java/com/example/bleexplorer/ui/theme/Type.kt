@@ -6,12 +6,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Material 3 type scale with slightly heavier titles for dense technical screens. */
+/** Material 3 type scale with heavier headings, so screens can be scanned by their titles. */
 val BleTypography: Typography = Typography().run {
     copy(
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
         titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.Medium),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
     )
 }
 
@@ -22,3 +24,10 @@ val MonoTextStyle: TextStyle = TextStyle(
     lineHeight = 18.sp,
     letterSpacing = 0.sp,
 )
+
+/**
+ * Gives all digits the same width, so numbers that update in place do not make text jump.
+ *
+ * @return a copy of this style with tabular digits.
+ */
+fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")

@@ -42,7 +42,8 @@ enum class PacketMode(val label: String) {
  * All user-configurable settings.
  *
  * @property themeMode light, dark or follow system.
- * @property dynamicColor use Material You wallpaper colours on Android 12+.
+ * @property dynamicColor replace the brand palette with Material You wallpaper colours on
+ *   Android 12+.
  * @property reduceMotion disable decorative animations (also honoured when the system
  *   animator scale is 0).
  * @property scanTimeoutSeconds automatic scan stop, 0 = never.
@@ -57,7 +58,7 @@ enum class PacketMode(val label: String) {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val reduceMotion: Boolean = false,
     val scanTimeoutSeconds: Int = 30,
     val scanMode: ScanMode = ScanMode.LOW_LATENCY,

@@ -1,15 +1,19 @@
 package com.example.bleexplorer.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bleexplorer.presentation.navigation.BleExplorerApp
 import com.example.bleexplorer.ui.theme.BleExplorerTheme
+import com.example.bleexplorer.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -34,6 +38,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val current = settings ?: return@setContent
+            val dark = current.themeMode.isDark()
+            LaunchedEffect(dark) { matchSystemBars(dark) }
             BleExplorerTheme(
                 themeMode = current.themeMode,
                 dynamicColor = current.dynamicColor,
@@ -42,6 +48,16 @@ class MainActivity : ComponentActivity() {
                 BleExplorerApp()
             }
         }
+    }
+
+    /**
+     * Keeps status and navigation bar icons legible when the app theme differs from the system's.
+     *
+     * @param dark whether the app shows its dark theme.
+     */
+    private fun matchSystemBars(dark: Boolean) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     /** Releases every GATT connection when the activity finishes (not on configuration changes). */
