@@ -18,13 +18,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -52,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,7 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -192,15 +195,41 @@ fun ScannerContent(
             }
         },
     ) { padding ->
-        val body = Modifier.padding(padding)
         if (granted) {
-            Column(body.fillMaxSize()) {
-                BluetoothStatusBanner(state, actions)
-                DeviceList(state, selectedAddress, showFilters, listState, actions)
+            UnderBanner(
+                bars = padding,
+                banner = { BluetoothStatusBanner(state, actions) },
+            ) { covered ->
+                DeviceList(state, selectedAddress, showFilters, listState, actions, covered)
             }
         } else {
-            CenteredScreen(body) { PermissionRequiredState(permissions) }
+            CenteredScreen(Modifier.padding(padding)) { PermissionRequiredState(permissions) }
         }
+    }
+}
+
+/**
+ * Pins a banner below the title bar and lets the content scroll behind both.
+ *
+ * @param bars space taken up by bars.
+ * @param banner the banner, which may be empty.
+ * @param content the content, given the space that the bars and the banner cover.
+ */
+@Composable
+private fun UnderBanner(
+    bars: PaddingValues,
+    banner: @Composable () -> Unit,
+    content: @Composable (covered: PaddingValues) -> Unit,
+) {
+    var bannerHeight by remember { mutableIntStateOf(0) }
+    val height = with(LocalDensity.current) { bannerHeight.toDp() }
+    Box(Modifier.fillMaxSize()) {
+        content(bars + PaddingValues(top = height))
+        Box(
+            Modifier
+                .padding(bars)
+                .onSizeChanged { bannerHeight = it.height },
+        ) { banner() }
     }
 }
 
@@ -426,6 +455,7 @@ private fun ProblemBanner(problem: ScanProblem) {
  * @param showFilters whether the detailed filters are open.
  * @param listState scroll state.
  * @param actions user actions.
+ * @param covered space covered by bars and banners, which the list scrolls under.
  */
 @Composable
 private fun DeviceList(
@@ -434,13 +464,14 @@ private fun DeviceList(
     showFilters: Boolean,
     listState: LazyListState,
     actions: ScannerActions,
+    covered: PaddingValues,
 ) {
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("deviceList"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = covered + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") { ScanHeader(state) }
